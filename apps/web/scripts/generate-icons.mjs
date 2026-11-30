@@ -23,7 +23,7 @@ for (const [index, [, attributes]] of paths.entries()) {
 }
 const transform = svg.match(/<g transform="([^"]+)"/)[1];
 await writeFile(new URL("logo.svg", publicDir), `<svg xmlns="http://www.w3.org/2000/svg" viewBox="12 12 168 168">
-  <path fill="#974013" transform="${transform}" d="${shape.toSVGString()}"/>
+  <path fill="#365e73" transform="${transform}" d="${shape.toSVGString()}"/>
 </svg>
 `);
 shape.delete();

@@ -381,3 +381,5 @@ November 27 operator-only audit: completed incident review readback now fetches 
 ## Seasonal themes — November 30
 
 Christmas, Hanukkah and Winter are available in Background controls and encrypted profile colors. The release iOS/macOS apps use the same hosted UI in persistent WKWebViews, including local preference storage, the profile editor, standard-theme override and bundled SVG tiles. The existing ShellAppearance bridge already accepts their opaque background colors. No native bridge or signed binary changes are needed. Exact-source iOS/macOS CI is required before activation; physical-device visual acceptance remains a follow-up under #248.
+
+The seasonal release also recolors the shared corn icon to winter slate blue (#365e73), regenerating browser/PWA, iOS and macOS icon assets from the existing vector. Signed native app icon distribution requires a later native binary; web/PWA icon delivery is part of this deployment.
