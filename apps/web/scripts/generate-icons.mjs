@@ -5,12 +5,12 @@ import { copyFile, mkdir, readFile, writeFile } from "node:fs/promises";
 const publicDir = new URL("../public/", import.meta.url);
 const iosAssets = new URL("../../ios/Porchday/Assets.xcassets/", import.meta.url);
 const svg = await readFile(new URL("icon.svg", publicDir), "utf8");
-// The shared mark is already a resolved vector path. Keep its fill and outline
-// identical in the header logo and the striped app icon.
+// The shared mark is a resolved vector path. Preserve its geometry; the header
+// uses winter blue on its light panel while the app icon uses white on blue.
 const markPath = svg.match(/<path data-porchday-mark="true"[^>]+\/>/)?.[0];
-const transform = svg.match(/<g transform="([^"]+)"/)?.[1];
+const transform = svg.match(/<g data-porchday-mark-group="true" transform="([^"]+)"/)?.[1];
 if (!markPath || !transform) throw new Error("Expected the shared Porchday vector mark");
-await writeFile(new URL("logo.svg", publicDir), `<svg xmlns="http://www.w3.org/2000/svg" viewBox="12 12 168 168"><g transform="${transform}">${markPath}</g></svg>\n`);
+await writeFile(new URL("logo.svg", publicDir), `<svg xmlns="http://www.w3.org/2000/svg" viewBox="12 12 168 168"><g transform="${transform}">${markPath.replace('fill="#fffaf0"', 'fill="#365e73"')}</g></svg>\n`);
 const browser = await chromium.launch({ headless: true });
 try {
   for (const size of [180, 192, 512, 1024]) {
