@@ -112,3 +112,40 @@ setInterval(()=>{},1000);`;
   }finally{lease.close();rmSync(f.root,{recursive:true,force:true});}
  });
 });
+
+
+describe('audited failed inactive uploads',()=>{
+ const proof=(plan:UploadPlan)=>({operationId:plan.operationId,evidenceDigest:'a'.repeat(64),auditEvidenceSha256:'b'.repeat(64),processEvidenceSha256:'c'.repeat(64),beforeInventorySha256:'d'.repeat(64),afterInventorySha256:'d'.repeat(64),catalogueComplete:true as const,candidateAbsent:true as const,uploaderStopped:true as const,audit:{id:id(7),worker:plan.worker,description:'Upload Version' as const,result:'failure' as const,method:'POST' as const,status:500 as const,time:new Date().toISOString()}});
+ it('retains uncertain operations on missing, mismatched or incomplete evidence',async()=>{
+  const f=fixture(),lease=FileUploadLease.acquire(f.root,f.plan);
+  try{
+   await expect(lease.rejectAuditedAbsent(async()=>proof(f.plan),signal())).rejects.toThrow('UPLOAD_INTENT_REQUIRED');
+   await lease.dispatchOnce(async()=>{},async()=>{throw Error('500');},signal());
+   const valid=proof(f.plan);
+   for(const patch of [{audit:undefined},{catalogueComplete:false},{candidateAbsent:false},{uploaderStopped:false},{operationId:id(8)},{afterInventorySha256:'e'.repeat(64)},{processEvidenceSha256:''},{audit:{...valid.audit,result:'success'}},{audit:{...valid.audit,worker:'porchday-production'}},{audit:{...valid.audit,time:'2000-01-01T00:00:00Z'}},{audit:{...valid.audit,status:200}}]){
+    await expect(lease.rejectAuditedAbsent(async()=>({...valid,...patch}) as any,signal())).rejects.toThrow('UPLOAD_AUDITED_FAILURE_INVALID');
+    expect(existsSync(join(f.root,'deployment-lock/upload-intent.json'))).toBe(true);
+   }
+   expect(await lease.dispatchOnce(async()=>{throw Error('must not authorize');},async()=>{throw Error('must not send');},signal())).toBe('reconcile');
+  }finally{lease.close();rmSync(f.root,{recursive:true,force:true});}
+ });
+ it('archives original intent without changing canonical state and permanently forbids replay',async()=>{
+  const f=fixture(),lease=FileUploadLease.acquire(f.root,f.plan);
+  try{
+   await lease.dispatchOnce(async()=>{},async()=>{},signal());const intent=readFileSync(join(f.root,'deployment-lock/upload-intent.json'),'utf8');
+   await lease.rejectAuditedAbsent(async()=>proof(f.plan),signal());
+   const archive=join(f.root,'release-upload-rejected-absent-'+f.plan.operationId);
+   expect(readFileSync(join(archive,'upload-intent.json'),'utf8')).toBe(intent);
+   expect(readFileSync(join(f.root,'latest-verified-deployment.json'),'utf8')).toBe(f.canonical);
+   expect(()=>FileUploadLease.acquire(f.root,f.plan)).toThrow('UPLOAD_ALREADY_REJECTED');
+   const next=FileUploadLease.acquire(f.root,{...f.plan,operationId:id(8)});next.cancelBeforeDispatch();
+  }finally{lease.close();rmSync(f.root,{recursive:true,force:true});}
+ });
+ it('cannot turn an already verified version into an absent failure',async()=>{
+  const f=fixture(),lease=FileUploadLease.acquire(f.root,f.plan);
+  try{
+   await lease.dispatchOnce(async()=>{},async()=>{},signal());await lease.reconcile(verified,signal());
+   await expect(lease.rejectAuditedAbsent(async()=>proof(f.plan),signal())).rejects.toThrow('UPLOAD_ALREADY_VERIFIED');
+  }finally{lease.close();rmSync(f.root,{recursive:true,force:true});}
+ });
+});

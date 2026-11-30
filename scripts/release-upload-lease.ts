@@ -4,6 +4,12 @@ import {isAbsolute,join} from 'node:path';
 import {createHash} from 'node:crypto';
 import {deploymentTarget} from './deployment-recovery.ts';
 
+export type AuditedAbsentUpload = {
+ operationId:string; evidenceDigest:string; auditEvidenceSha256:string; processEvidenceSha256:string;
+ beforeInventorySha256:string; afterInventorySha256:string;
+ catalogueComplete:true; candidateAbsent:true; uploaderStopped:true;
+ audit:{id:string;worker:string;description:'Upload Version';result:'failure';method:'POST';status:500;time:string};
+};
 export type UploadPlan={operationId:string;worker:string;source:string;canonicalSha256:string;evidenceDigest:string};
 const protocol='porchday-release-upload-sqlite-v1';
 const uuid=/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/;
@@ -31,6 +37,7 @@ export class FileUploadLease{
   file(database,Number.MAX_SAFE_INTEGER);let db:DatabaseSync;
   try{db=new DatabaseSync(database);try{db.exec('PRAGMA busy_timeout=0; BEGIN IMMEDIATE');}catch(error){db.close();throw error;}}catch{throw Error('UPLOAD_LEASE_BUSY');}
   try{
+   if(existsSync(join(root,'release-upload-rejected-absent-'+plan.operationId)))throw Error('UPLOAD_ALREADY_REJECTED');
    if(existsSync(join(root,'release-upload-completed-'+plan.operationId)))throw Error('UPLOAD_ALREADY_COMPLETED');
    if(existsSync(join(root,'release-upload-cancelled-'+plan.operationId)))throw Error('UPLOAD_ALREADY_CANCELLED');
    if(sha(text(join(root,'latest-verified-deployment.json')))!==plan.canonicalSha256)throw Error('UPLOAD_CANONICAL_CHANGED');
@@ -59,6 +66,24 @@ export class FileUploadLease{
   const path=join(this.root,'deployment-lock/upload-verified.json');if(!existsSync(path))return null;
   let value:Verified;try{value=JSON.parse(text(path,4096));}catch{throw Error('UPLOAD_VERIFIED_INVALID');}
   if(!this.intent()||value.v!==1||value.planHash!==this.owner.planHash||!uuid.test(value.version)||!/^[a-f0-9]{64}$/.test(value.evidenceDigest)||Object.keys(value).sort().join(',')!=='evidenceDigest,planHash,v,version')throw Error('UPLOAD_VERIFIED_INVALID');return value;
+ }
+ /** Archive an audited failed inactive upload without calling it successful or replaying it.
+  * The read-only verifier must correlate the unique audit entry with the stopped original
+  * process, inspect the full version catalogue covering the intent interval, and persist
+  * all evidence before returning. HTTP 500 or catalogue absence alone never suffices. */
+ async rejectAuditedAbsent(verify:(plan:Readonly<UploadPlan>,signal:AbortSignal)=>Promise<AuditedAbsentUpload>,signal:AbortSignal):Promise<void>{
+  this.assert(signal);if(this.inFlight)throw Error('UPLOAD_IN_PROGRESS');const intent=this.intent();if(!intent)throw Error('UPLOAD_INTENT_REQUIRED');if(this.verified())throw Error('UPLOAD_ALREADY_VERIFIED');this.inFlight=true;
+  try{
+   const proof=await verify(this.plan,signal);this.assert(signal);
+   const audit=proof?.audit,hashes=proof&&[proof.evidenceDigest,proof.auditEvidenceSha256,proof.processEvidenceSha256,proof.beforeInventorySha256,proof.afterInventorySha256];
+   if(!proof||Object.keys(proof).sort().join(',')!=='afterInventorySha256,audit,auditEvidenceSha256,beforeInventorySha256,candidateAbsent,catalogueComplete,evidenceDigest,operationId,processEvidenceSha256,uploaderStopped'||proof.operationId!==this.plan.operationId||proof.catalogueComplete!==true||proof.candidateAbsent!==true||proof.uploaderStopped!==true||!hashes?.every(x=>typeof x==='string'&&/^[a-f0-9]{64}$/.test(x))||proof.beforeInventorySha256!==proof.afterInventorySha256||!audit||Object.keys(audit).sort().join(',')!=='description,id,method,result,status,time,worker'||!uuid.test(audit.id)||audit.worker!==this.plan.worker||audit.description!=='Upload Version'||audit.result!=='failure'||audit.method!=='POST'||audit.status!==500||!Number.isFinite(Date.parse(audit.time))||Date.parse(audit.time)<Date.parse(intent.at)||Date.parse(audit.time)>Date.now())throw Error('UPLOAD_AUDITED_FAILURE_INVALID');
+   const parent=join(this.root,'deployment-lock'),archive=join(this.root,'release-upload-rejected-absent-'+this.plan.operationId),path=join(parent,'upload-audited-failure.json');
+   const record={v:1,planHash:this.owner.planHash,...proof},existing=existsSync(path);
+   if(readdirSync(parent).sort().join(',')!==(existing?'owner.json,upload-audited-failure.json,upload-intent.json':'owner.json,upload-intent.json'))throw Error('UPLOAD_DIRECTORY_CHANGED');
+   if(existing&&text(path)!==JSON.stringify(record)+'\n')throw Error('UPLOAD_REJECTION_CHANGED');
+   if(existsSync(archive))throw Error('UPLOAD_ALREADY_REJECTED');
+   if(!existing)exclusive(path,record,parent);this.assert(signal);renameSync(parent,archive);sync(this.root);
+  }finally{this.inFlight=false;if(!existsSync(join(this.root,'deployment-lock')))this.close();}
  }
  /** Read historical completion after a crash at archive; never permits a new send. */
  static completed(root:string,plan:UploadPlan):Verified|null{
