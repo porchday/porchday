@@ -2345,3 +2345,40 @@ body
 .photo-viewer-navigation { display:flex; align-items:center; justify-content:space-between; gap:1rem; padding:.5rem 1rem; flex-shrink:0; }
 .photo-viewer-navigation button { min-width:44px; min-height:44px; }
 .photo-viewer-navigation span { font-size:.875rem; text-align:center; }
+
+/* Static, locally hosted seasonal tiles keep the homemade profile feel. */
+.theme-christmas, .theme-choice.christmas, .avatar.christmas {
+  --seasonal-color: #193c32;
+  --seasonal-light: #f7e6c1;
+  --seasonal-image: url('/seasonal-christmas.svg');
+}
+.theme-hanukkah, .theme-choice.hanukkah, .avatar.hanukkah {
+  --seasonal-color: #172d52;
+  --seasonal-light: #e3ebf7;
+  --seasonal-image: url('/seasonal-hanukkah.svg');
+}
+.theme-winter, .theme-choice.winter, .avatar.winter {
+  --seasonal-color: #263e50;
+  --seasonal-light: #e4f0f1;
+  --seasonal-image: url('/seasonal-winter.svg');
+}
+:is(.theme-christmas, .theme-hanukkah, .theme-winter) .wall-cover,
+.theme-choice:is(.christmas, .hanukkah, .winter) .theme-swatch {
+  background-color: var(--seasonal-color);
+  background-image: var(--seasonal-image);
+  border-bottom: 3px double var(--seasonal-light);
+}
+:is(.theme-christmas, .theme-hanukkah, .theme-winter) .wall-cover > span,
+.theme-choice:is(.christmas, .hanukkah, .winter) .theme-swatch > span {
+  color: var(--seasonal-light);
+  background: var(--seasonal-color);
+  padding: 4px 8px;
+  text-shadow: none;
+}
+.theme-choice:is(.christmas, .hanukkah, .winter) .theme-swatch > svg {
+  display: none;
+}
+.avatar:is(.christmas, .hanukkah, .winter) {
+  color: var(--seasonal-color);
+  background: var(--seasonal-light);
+}
