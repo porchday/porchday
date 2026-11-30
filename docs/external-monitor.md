@@ -193,3 +193,7 @@ monitor versions cannot be reconstructed by this change.
 
 This is an operator-side monitor change, with no web/API/native user behavior,
 provider deployment, schema change, credential reset or queue change.
+
+## Read-only interval review
+
+Run `node scripts/review-monitor-interval.ts <private-observations.jsonl> <start-ISO> <end-ISO>` with the maintained Node runtime. Retain its output privately with the review cutoff. The report preserves actual versus skipped failures and includes boundary coverage gaps. Replay starts with empty state and reports detection events, not delivered alerts; separately audit carry-in incidents, aggregate inboxes, exact-turn dispositions and GitHub notifications. A final passing check never makes the whole interval healthy.

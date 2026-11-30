@@ -118,3 +118,19 @@ it('reconciles a lost write acknowledgement through transient read errors withou
  const s=storage();s.setFailure('after');s.get.mockRejectedValueOnce(Error('transient'));
  await persistSessionDenial(s,first);expect(s.put).toHaveBeenCalledTimes(1);expect(s.get).toHaveBeenCalledTimes(2);expect(await sessionDenied(s,first)).toBe(true);
 });
+
+it('reproduces a fast failed publication without mistaking its unused deadline for recovery',async()=>{
+ const s=storage(),cleanup=vi.fn();vi.useFakeTimers();
+ try{
+  s.put.mockImplementationOnce(async()=>{await new Promise(r=>setTimeout(r,57));throw Error('synthetic lost write response');});
+  s.get.mockImplementationOnce(async()=>{await new Promise(r=>setTimeout(r,69));return null;});
+  const operation=publishSessionDenial({RECOVERY_JOURNAL:s as unknown as R2Bucket},first).then(cleanup);
+  const verdict=expect(operation).rejects.toThrow('SESSION_DENIAL_UNCONFIRMED');
+  await vi.waitFor(()=>expect(s.put).toHaveBeenCalledTimes(1));
+  await vi.advanceTimersByTimeAsync(126);await verdict;
+  expect(s.get).toHaveBeenCalledTimes(1);expect(cleanup).not.toHaveBeenCalled();expect(vi.getTimerCount()).toBe(0);
+  // The four-second deadline cannot repair a fast error. Do not replay an
+  // unknown mutation or authorize success merely because a read was negative.
+  expect(s.rows.size).toBe(0);expect(s.put).toHaveBeenCalledTimes(1);
+ }finally{vi.useRealTimers();}
+});
