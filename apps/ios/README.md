@@ -61,7 +61,7 @@ Export defaults to encryption with a separate archive secret; plaintext ZIP is a
 
 ## Profile appearance
 
-Profile wallpapers use the same four curated IDs as the web client: `porch-stars`, `orange-checker`, `sunny-daisies`, `midnight-diamonds`, plus `none`. SwiftUI draws these locally; profile values cannot become URLs, markup or code. On first unlocked access, an account without a saved profile gets a random choice through revision-one creation. An existing profile always wins, and conflicting saves are reread without overwriting. Failure of this cosmetic setup leaves account access and keys intact.
+New accounts initialize empty personal fields through race-safe revision-one creation. Existing profiles always win; failed initialization leaves account access and keys intact. Retired wallpaper identifiers remain readable for archive compatibility.
 
 Appearance is now selected through the shared footer Theme picker: Clean plus the current seasonal set. Personal appearance controls and rendering are retired. Existing encrypted appearance fields and wall-background references are preserved during unrelated edits; profile and cover photos remain editable. Legacy Swift profile views follow the standard app presentation.
 

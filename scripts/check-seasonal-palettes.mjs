@@ -86,6 +86,7 @@ try {
     await page.reload();await page.waitForSelector('.wall-profile');
     assert.equal(await page.locator('.profile-background-preview, .wallpaper-orange-checker, .theme-apricot, .interests-first, .profile-font-sans').count(),0);
     assert.equal(await page.getByRole('button',{name:/Use standard theme|View personal theme/}).count(),0);
+    if(theme==='Clean')assert.equal(await page.evaluate(()=>getComputedStyle(document.documentElement).backgroundColor),mode==='dark'?'rgb(17, 24, 32)':'rgb(238, 241, 245)');
     const inspect=()=>{
      const rgb=s=>(s.match(/[\d.]+/g)||[]).map(Number);
      const luminance=s=>rgb(s).slice(0,3).map(x=>{x/=255;return x<=.04045?x/12.92:((x+.055)/1.055)**2.4}).reduce((v,x,i)=>v+x*[.2126,.7152,.0722][i],0);

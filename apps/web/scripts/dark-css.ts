@@ -25,10 +25,6 @@ const OVERRIDES = `
 :where([data-color-scheme="dark"]) .logo-mark {
   filter: brightness(1.45) saturate(0.85);
 }
-/* The clean backdrop is chosen in JavaScript; the patterned ones are already dark. */
-:root[data-color-scheme="dark"][data-site-background="clean"] {
-  background-color: #1b1612;
-}
 `;
 
 type Node = {kind: 'rule'; selector: string; body: string} | {kind: 'block'; prelude: string; children: Node[]} | {kind: 'other'; text: string};
