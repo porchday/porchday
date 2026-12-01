@@ -1,8 +1,6 @@
-**In progress November 30:** [#248](https://github.com/porchday/porchday/issues/248), P2: expand seasonal selections to complete light/dark palettes, including mobile chrome, wordmarks and logos. Full browser/native verification and production rollout follow.
-
 # Porchday roadmap
 
-**Delivered November 30:** [#248](https://github.com/porchday/porchday/issues/248), P2: Christmas, Hanukkah and Winter backgrounds/profile colors plus the snowy winter icon are live on web/PWA. Exact-source web, iOS and macOS CI and hosted desktop/mobile checks passed. Physical-device visual checks and signed native icon distribution remain follow-ups. [Release evidence](docs/evidence/seasonal-release-2026-11-30.md).
+**Delivered November 30:** [#248](https://github.com/porchday/porchday/issues/248), P2: full Christmas, Hanukkah and Winter light/dark palettes now cover mobile/desktop surfaces, controls and branding; the snowy icon and seasonal profile/background options are live. Exact-source web/iOS/macOS CI and hosted checks passed. Physical-device visual acceptance and earlier signed native icon distribution remain follow-ups. [Palette release evidence](docs/evidence/seasonal-palettes-2026-11-30.md); [initial seasonal/icon release](docs/evidence/seasonal-release-2026-11-30.md).
 
 **Reviewed November 29:** [#8](https://github.com/porchday/porchday/issues/8) / [#55](https://github.com/porchday/porchday/issues/55): no new notifications; 18 failed journeys and 41 actual failures retained across the full interval. Exact traces establish a fast 126 ms denial-publication failure, not a four-second timeout. Added timing fault regression and reusable interval/replay diagnostics; 55 targeted tests and typecheck pass. No runtime change deployed. Provider error classification, safe read-only reconciliation and Mac network/backup coverage remain open. [Evidence](docs/evidence/health-review-2026-11-29.md).
 
