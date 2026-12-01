@@ -90,7 +90,7 @@ try {
      const contrast=(a,b)=>{const x=luminance(a),y=luminance(b);return(Math.max(x,y)+.05)/(Math.min(x,y)+.05)};
      const warm=s=>{const[r,g,b]=rgb(s);return r>g*1.2&&g>b*1.15&&r-b>40};
      const checks=[];
-     for(const selector of ['.logo','.logo-dot','.logo-mark','.panel','.nav-item.active','.app-mobile-header','.mobile-nav','.button.primary','.background-controls','.color-scheme-controls','.feed-heading > span','.feed-heading button','.feed-heading a']) {
+     for(const selector of ['.logo','.logo-dot','.logo-mark','.panel','.nav-item.active','.app-mobile-header','.mobile-nav','.button.primary','.background-controls','.color-scheme-controls','.feed-heading > span','.feed-heading button','.feed-heading a','.skip-link']) {
       for(const el of document.querySelectorAll(selector)) {
        if(!el.getBoundingClientRect().width||!el.getBoundingClientRect().height)continue;
        const style=getComputedStyle(el);let bg=style.backgroundColor,parent=el;
@@ -102,7 +102,7 @@ try {
     };
     const report=await page.evaluate(inspect);
     assert.equal(report.theme,theme.toLowerCase());assert.equal(report.mode,mode);assert.equal(report.overflow,false);
-    for(const check of report.checks){assert.equal(check.orange,false,JSON.stringify({theme,mode,width,...check}));if(['.logo','.logo-dot','.nav-item.active','.button.primary','.feed-heading > span','.feed-heading button','.feed-heading a'].includes(check.selector))assert.ok(check.contrast>=4.5,JSON.stringify({theme,mode,width,...check}));if(check.mask)assert.ok(check.mask.includes('/logo.svg'));}
+    for(const check of report.checks){assert.equal(check.orange,false,JSON.stringify({theme,mode,width,...check}));if(['.logo','.logo-dot','.nav-item.active','.button.primary','.feed-heading > span','.feed-heading button','.feed-heading a','.skip-link'].includes(check.selector))assert.ok(check.contrast>=4.5,JSON.stringify({theme,mode,width,...check}));if(check.mask)assert.ok(check.mask.includes('/logo.svg'));}
     // Media canvases must stay dark even in light mode, with readable captions.
     const media=await page.evaluate(()=>{
       const viewer=document.createElement('dialog');viewer.className='photo-viewer';
@@ -122,9 +122,11 @@ try {
     if(engineName==='chromium')await page.screenshot({path:`${output}/${theme}-${mode}-${width}-wall.png`,fullPage:true});
     signedIn=false;await page.goto(origin+'/login');await page.waitForSelector('.auth-card');
     assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
+    await page.locator('.skip-link').focus();
     const login=await page.evaluate(inspect);
-    for(const check of login.checks){assert.equal(check.orange,false,JSON.stringify({screen:'login',theme,mode,width,...check}));if(['.logo','.logo-dot','.button.primary'].includes(check.selector))assert.ok(check.contrast>=4.5,JSON.stringify({screen:'login',theme,mode,width,...check}));}
+    for(const check of login.checks){assert.equal(check.orange,false,JSON.stringify({screen:'login',theme,mode,width,...check}));if(['.logo','.logo-dot','.button.primary','.skip-link'].includes(check.selector))assert.ok(check.contrast>=4.5,JSON.stringify({screen:'login',theme,mode,width,...check}));}
     assert.equal(login.chrome,report.chrome);
+    await page.locator('h1').click();
     if(engineName==='chromium')await page.screenshot({path:`${output}/${theme}-${mode}-${width}-login.png`,fullPage:true});
     results.push({engine:engineName,width,...report});
    }

@@ -393,3 +393,7 @@ Owner follow-up expands Christmas, Hanukkah and Winter from wallpaper choices to
 Automated Chromium/WebKit checks exercise all 12 theme × scheme × width combinations on synthetic member and login screens, including branding contrast, overflow, reload and cross-tab synchronization. Exact-source iOS simulator and macOS CI remain production gates. Physical-device appearance remains needs verification under #248; no new signed binary distribution is claimed.
 
 Full-palette release verification: source `5e4d6ae` passed exact-source iOS simulator/macOS CI and is deployed. [Evidence](evidence/seasonal-palettes-2026-11-30.md) records Chromium/WebKit and hosted light/dark/mobile/desktop checks. Physical-device visual acceptance remains pending.
+
+### Seasonal keyboard focus contrast — November 30
+
+Live review found the keyboard skip link reused the text-ink token as its background, making its white label unreadable in dark palettes. It now uses an explicitly paired solid background and white label, shared by iOS/macOS hosted UI. The Chromium/WebKit regression focuses the real link on every theme/scheme/viewport combination and checks at least 4.5:1 contrast. No native bridge or binary change is needed; exact-source native CI remains required, and physical keyboard/device acceptance remains a follow-up under #248.

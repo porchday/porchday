@@ -142,3 +142,10 @@
 :is(input, textarea)::placeholder { color: var(--season-muted); opacity: 1; }
 
 :root:is([data-site-background="christmas"], [data-site-background="hanukkah"], [data-site-background="winter"]) .feed-heading { padding: 10px; }
+/* --pine is text ink, which becomes pale in dark mode. The keyboard skip link
+   needs an explicitly paired solid background and label in every scheme. */
+.skip-link {
+  background: var(--season-solid, #244e43);
+  color: #ffffff;
+}
+.skip-link:hover { color: #ffffff; }
