@@ -1,6 +1,6 @@
 # Porchday roadmap
 
-**In progress November 30:** [#248](https://github.com/porchday/porchday/issues/248), P2: Christmas, Hanukkah and winter backgrounds/profile colors. Desktop/mobile checks and exact-source native CI precede the requested production release.
+**Delivered November 30:** [#248](https://github.com/porchday/porchday/issues/248), P2: Christmas, Hanukkah and Winter backgrounds/profile colors plus the snowy winter icon are live on web/PWA. Exact-source web, iOS and macOS CI and hosted desktop/mobile checks passed. Physical-device visual checks and signed native icon distribution remain follow-ups. [Release evidence](docs/evidence/seasonal-release-2026-11-30.md).
 
 **Reviewed November 29:** [#8](https://github.com/porchday/porchday/issues/8) / [#55](https://github.com/porchday/porchday/issues/55): no new notifications; 18 failed journeys and 41 actual failures retained across the full interval. Exact traces establish a fast 126 ms denial-publication failure, not a four-second timeout. Added timing fault regression and reusable interval/replay diagnostics; 55 targeted tests and typecheck pass. No runtime change deployed. Provider error classification, safe read-only reconciliation and Mac network/backup coverage remain open. [Evidence](docs/evidence/health-review-2026-11-29.md).
 
