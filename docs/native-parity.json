@@ -44,7 +44,8 @@
         "docs/native-parity.md#seasonal-keyboard-focus-contrast--november-30",
         "docs/evidence/seasonal-palettes-2026-11-30.md",
         "docs/evidence/seasonal-release-2026-11-30.md",
-        "docs/native-parity.md#unified-theme-picker--november-30"
+        "docs/native-parity.md#unified-theme-picker--november-30",
+        "docs/evidence/unified-theme-picker-2026-11-30.md"
       ],
       "implementation": {
         "ios": "implemented",
@@ -97,7 +98,8 @@
         "docs/native-parity.md#feed-photo-swipe-navigation",
         "docs/native-parity.md#inline-recovery-identity-confirmation",
         "apps/web/test/photo-gallery-browser.test.ts",
-        "docs/native-parity.md#incident-review-readback"
+        "docs/native-parity.md#incident-review-readback",
+        "docs/evidence/unified-theme-picker-2026-11-30.md"
       ],
       "implementation": {
         "ios": "implemented",
@@ -290,7 +292,8 @@
         "docs/native-parity.md#shared-web-shell",
         "docs/native-parity.md#direct-videos-and-10-gb-storage",
         "docs/native-parity.md#native-video-service-worker-capability",
-        "docs/native-parity.md#incident-review-readback"
+        "docs/native-parity.md#incident-review-readback",
+        "docs/evidence/unified-theme-picker-2026-11-30.md"
       ],
       "implementation": {
         "ios": "implemented",
