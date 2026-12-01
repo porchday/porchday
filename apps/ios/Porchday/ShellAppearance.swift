@@ -48,7 +48,7 @@ import SwiftUI
         previous = color;
         window.webkit.messageHandlers.porchday.postMessage({version: 1, command: 'appearance', color}).catch(() => { previous = ''; });
       };
-      new MutationObserver(publish).observe(document.documentElement, {attributes: true, attributeFilter: ['style', 'class', 'data-site-background']});
+      new MutationObserver(publish).observe(document.documentElement, {attributes: true, attributeFilter: ['style', 'class', 'data-site-background', 'data-color-scheme']});
       publish();
       window.addEventListener('pageshow', publish);
     })();

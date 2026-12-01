@@ -25,10 +25,6 @@ const OVERRIDES = `
 :where([data-color-scheme="dark"]) .logo-mark {
   filter: brightness(1.45) saturate(0.85);
 }
-/* The clean backdrop is chosen in JavaScript; the patterned ones are already dark. */
-:root[data-color-scheme="dark"][data-site-background="clean"] {
-  background-color: #1b1612;
-}
 `;
 
 type Node = {kind: 'rule'; selector: string; body: string} | {kind: 'block'; prelude: string; children: Node[]} | {kind: 'other'; text: string};
@@ -292,7 +288,7 @@ function seasonalValue(property: string, value: string, dark: boolean): string {
 }
 
 export function buildSeasonalCss(directory: string): string {
-  const seasonal = ':is([data-site-background="christmas"], [data-site-background="hanukkah"], [data-site-background="winter"])';
+  const seasonal = ':is([data-site-background="clean"], [data-site-background="christmas"], [data-site-background="hanukkah"], [data-site-background="winter"])';
   return [false,true].map(dark => {
     const scope = `:where(${seasonal}${dark ? '[data-color-scheme="dark"]' : ':not([data-color-scheme="dark"])'})`;
     return SOURCES.map(name => render(parse(stripComments(readFileSync(resolve(directory,name),'utf8'))), '', true, dark, scope).join('\n')).join('\n');

@@ -41,17 +41,14 @@ enum InitialProfileWallpaper {
     /// A cosmetic failure propagates to the caller, which must keep the unlocked account usable.
     @MainActor static func initialize(
         read: () async throws -> JSON,
-        create: (JSON) async throws -> Void,
-        choose: () -> ProfileWallpaper = { ProfileWallpaper.starters.randomElement()! }
+        create: (JSON) async throws -> Void
     ) async throws -> Bool {
         try Task.checkCancellation()
         guard !hasSavedEnvelope(try await read()) else { return false }
         try Task.checkCancellation()
-        let selected = choose()
-        guard ProfileWallpaper.starters.contains(selected) else { return false }
         let payload: JSON = .object([
-            "wallpaper": .string(selected.rawValue), "theme": .string("apricot"),
-            "font": .string("serif"), "sectionOrder": .string("about-first")
+            "displayName": .string(""), "bio": .string(""),
+            "interests": .string(""), "status": .string("")
         ])
         do { try await create(payload); return true }
         catch PorchError.api(let code, _, _) where code == "REVISION_CHANGED" {

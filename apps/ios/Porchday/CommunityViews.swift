@@ -124,12 +124,10 @@ struct ProfileView: View {
     @State private var profile: JSON = .null
     @State private var edit = false
     @State private var compose = false
-    @AppStorage("porchday-standard-profile-theme") private var standardTheme = false
     var body: some View {
         FeedView(title: "@" + handle, endpoint: "/walls/" + memberID,
-                 profileHeader: AnyView(ProfileHeader(memberID: memberID, profile: profile, handle: handle, isOwner: memberID == model.member?.id && model.canWriteSocial, standardTheme: $standardTheme,
-                                                      edit: { edit = true }, compose: { compose = true })),
-                 wallpaper: ProfileWallpaper.displayed(profile["wallpaper"], standardTheme: standardTheme))
+                 profileHeader: AnyView(ProfileHeader(memberID: memberID, profile: profile, handle: handle, isOwner: memberID == model.member?.id && model.canWriteSocial,
+                                                      edit: { edit = true }, compose: { compose = true })))
             .task(id: model.initialProfileVersion) {
                 if memberID == model.member?.id { await model.initializeProfileWallpaper() }
                 await refresh()
@@ -144,45 +142,28 @@ private struct ProfileHeader: View {
     let profile: JSON
     let handle: String
     let isOwner: Bool
-    @Binding var standardTheme: Bool
     let edit: () -> Void
     let compose: () -> Void
-    private var tint: Color {
-        if standardTheme { return .secondary }
-        switch profile["theme"].string {
-        case "apricot": return .orange
-        case "lavender": return .purple
-        case "ink": return .blue
-        default: return .green
-        }
-    }
-    private var heading: Font { .system(.title2, design: standardTheme || profile["font"].string == "sans" ? .default : .serif, weight: .bold) }
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             if profile["cover"] != .null { EncryptedPhotoView(photo: profile["cover"]).frame(maxHeight: 160).clipped() }
             HStack(alignment: .center) {
                 MemberAvatarView(memberID: memberID, name: handle, size: 72)
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(profile["displayName"].string ?? "@" + handle).font(heading)
+                    Text(profile["displayName"].string ?? "@" + handle).font(.title2.bold())
                     Text("@" + handle).font(.callout).foregroundStyle(.secondary)
                     if let status = profile["status"].string, !status.isEmpty { Text(status).font(.callout).italic() }
                 }
             }
-            if !standardTheme && profile["sectionOrder"].string == "interests-first" { interests; about } else { about; interests }
-            Toggle("Use standard theme", isOn: $standardTheme).font(.callout)
-            Text("This display preference stays on this device and does not change anyone’s profile.").font(.caption).foregroundStyle(.secondary)
+            about
+            interests
             if isOwner {
                 HStack { Button("Edit profile", action: edit); Spacer(); Button("Post to my wall", action: compose) }.font(.callout)
             }
         }
         .padding(12)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background {
-            ZStack {
-                tint.opacity(0.12)
-                if !standardTheme && profile["background"] != .null { EncryptedPhotoView(photo: profile["background"]).opacity(0.12).accessibilityHidden(true) }
-            }.clipped()
-        }
+        .background(Color.secondary.opacity(0.12))
         .clipShape(RoundedRectangle(cornerRadius: 12))
     }
     @ViewBuilder private var about: some View {
