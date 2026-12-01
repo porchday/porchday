@@ -5,7 +5,7 @@ import { dirname, resolve } from "node:path";
 import { createRequire } from "node:module";
 import { createHash } from "node:crypto";
 import { versionPwaIcons } from "./scripts/pwa-icons";
-import { buildDarkCss, SOURCES as DARK_SOURCES } from "./scripts/dark-css";
+import { buildDarkCss, buildSeasonalCss, SOURCES as DARK_SOURCES } from "./scripts/dark-css";
 const cryptoRequire = createRequire(
   resolve(import.meta.dirname, "../../packages/crypto/package.json"),
 );
@@ -54,7 +54,7 @@ export default defineConfig({
         if (id !== darkCssId) return;
         for (const name of DARK_SOURCES)
           this.addWatchFile(resolve(sourceDirectory, name));
-        return buildDarkCss(sourceDirectory);
+        return buildDarkCss(sourceDirectory) + "\n" + buildSeasonalCss(sourceDirectory);
       },
       handleHotUpdate({ file, server }) {
         if (!DARK_SOURCES.some((name) => file === resolve(sourceDirectory, name)))
@@ -105,6 +105,9 @@ export default defineConfig({
           "/icon.svg",
           "/logo.svg",
           "/porch-pattern.svg",
+          "/seasonal-christmas.svg",
+          "/seasonal-hanukkah.svg",
+          "/seasonal-winter.svg",
           "/wallpaper-checker.svg",
           "/wallpaper-daisies.svg",
           "/wallpaper-diamonds.svg",
