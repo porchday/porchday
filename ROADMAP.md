@@ -1,5 +1,7 @@
 # Porchday roadmap
 
+**In progress November 30:** [#248](https://github.com/porchday/porchday/issues/248), P2: Christmas, Hanukkah and winter backgrounds/profile colors. Desktop/mobile checks and exact-source native CI precede the requested production release.
+
 **Reviewed November 29:** [#8](https://github.com/porchday/porchday/issues/8) / [#55](https://github.com/porchday/porchday/issues/55): no new notifications; 18 failed journeys and 41 actual failures retained across the full interval. Exact traces establish a fast 126 ms denial-publication failure, not a four-second timeout. Added timing fault regression and reusable interval/replay diagnostics; 55 targeted tests and typecheck pass. No runtime change deployed. Provider error classification, safe read-only reconciliation and Mac network/backup coverage remain open. [Evidence](docs/evidence/health-review-2026-11-29.md).
 
 **Delivered November 27:** [#8](https://github.com/porchday/porchday/issues/8): [PR #247](https://github.com/porchday/porchday/pull/247) fixes completed-investigation readback for unloaded empty turn items. Exact-source full CI, iOS and macOS checks passed; the production Mac monitor is installed and nine complete post-install journeys passed. The original valid investigation receipt was restored without a duplicate notification. Recurring storage/telemetry causes remain open under #55. [Review evidence](docs/evidence/health-review-2026-11-27.md).

@@ -84,7 +84,7 @@ export const colorSchemeStore = createColorSchemeStore({
     const root = document.documentElement;
     root.dataset.colorScheme = scheme;
     root.dataset.colorPreference = preference;
-    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', scheme === 'dark' ? '#2a1a10' : '#974013');
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', scheme === 'dark' ? '#2a1a10' : '#365e73');
   },
   listenStorage(receive) {
     const listener = (event: StorageEvent) => {

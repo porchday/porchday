@@ -18,6 +18,16 @@ function browser(saved: string | null = null) {
 }
 
 describe('Browser-local site appearance',()=>{
+  it.each(['christmas', 'hanukkah', 'winter'] as const)('persists and synchronizes the %s background', mode => {
+    const tab=browser(), store=createSiteAppearanceStore(tab.environment);store.choose(mode);
+    expect(parseSiteAppearance(tab.state.saved)).toEqual({v:1,mode});
+    const next=browser(tab.state.saved), reloaded=createSiteAppearanceStore(next.environment);reloaded.init();
+    expect(reloaded.getSnapshot().preference).toEqual({v:1,mode});
+    expect(siteAppearanceStyle(reloaded.getSnapshot().preference).image).toBe(`url("/seasonal-${mode}.svg")`);
+    tab.storageEvent(JSON.stringify({v:1,mode}));expect(tab.state.applied.at(-1)).toEqual({v:1,mode});
+    expect(tab.state.writes).toHaveLength(1);
+    expect(parseSiteAppearance(JSON.stringify({v:1,mode,image:'https://example.test'}))).toEqual({v:1,mode:'autumn'});
+  });
   it('initializes synchronously once with the exact original autumn tile and no storage write',()=>{
     const tab=browser(),store=createSiteAppearanceStore(tab.environment);let updates=0;
     store.subscribe(()=>updates++);store.init();store.init();
@@ -82,7 +92,7 @@ describe('Browser-local site appearance',()=>{
   });
   it('renders an accessible footer control group with native buttons and a polite status',()=>{
     const html=renderToStaticMarkup(createElement(BackgroundControls));
-    expect(html).toContain('role="group" aria-label="Background"');expect(html.match(/type="button"/g)).toHaveLength(3);
+    expect(html).toContain('role="group" aria-label="Background"');expect(html.match(/type="button"/g)).toHaveLength(6);
     expect(html).toContain('aria-pressed="true">Autumn');expect(html).toContain('aria-pressed="false">Clean');expect(html).toContain('aria-pressed="false">New pattern');
     expect(html).toContain('role="status" aria-live="polite" aria-atomic="true"');
   });

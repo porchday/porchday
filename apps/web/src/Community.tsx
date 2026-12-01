@@ -1,3 +1,4 @@
+import { SEASONAL_THEMES } from "./site-appearance";
 import { HistoryChoice } from "./HistoryChoice";
 export { HistoryChoice } from "./HistoryChoice";
 import { GroupInviteForm } from "./GroupInviteForm";
@@ -877,6 +878,7 @@ export function GroupDetail({ id }: { id: string }) {
   );
 }
 export const THEMES = [
+  ...SEASONAL_THEMES,
   {
     id: "sage",
     label: "Green",
