@@ -160,7 +160,7 @@ export function Logo({ small = false, href = "/" }: { small?: boolean; href?: st
       href={href}
       aria-label="Porchday home"
     >
-      <img className="logo-mark" src="/logo.svg" width="40" height="40" alt="" />
+      <span className="logo-mark" aria-hidden="true" />
       <span>
         porchday<span className="logo-dot">.</span>
       </span>

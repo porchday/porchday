@@ -1,3 +1,4 @@
+import {syncAppearanceChrome} from './appearance-chrome';
 export const SITE_APPEARANCE_KEY = 'porchday.site-appearance.v1';
 
 export const SEASONAL_THEMES = [
@@ -164,6 +165,7 @@ export const siteAppearanceStore = createSiteAppearanceStore({
     root.dataset.siteBackground = preference.mode;
     root.style.setProperty('--site-background-color', color);
     root.style.setProperty('--site-background-image', image);
+    syncAppearanceChrome();
   },
   listen(receive) {
     const listener = (event: StorageEvent) => {

@@ -1,3 +1,5 @@
+**In progress November 30:** [#248](https://github.com/porchday/porchday/issues/248), P2: expand seasonal selections to complete light/dark palettes, including mobile chrome, wordmarks and logos. Full browser/native verification and production rollout follow.
+
 # Porchday roadmap
 
 **Delivered November 30:** [#248](https://github.com/porchday/porchday/issues/248), P2: Christmas, Hanukkah and Winter backgrounds/profile colors plus the snowy winter icon are live on web/PWA. Exact-source web, iOS and macOS CI and hosted desktop/mobile checks passed. Physical-device visual checks and signed native icon distribution remain follow-ups. [Release evidence](docs/evidence/seasonal-release-2026-11-30.md).

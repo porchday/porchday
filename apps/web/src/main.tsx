@@ -58,6 +58,7 @@ import "./styles.css";
 import "./health-dashboard.css";
 import "./retro.css";
 import "virtual:dark.css";
+import "./seasonal.css";
 class ErrorBoundary extends React.Component<
   { children: React.ReactNode },
   { failed: boolean }

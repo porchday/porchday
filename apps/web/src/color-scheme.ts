@@ -1,3 +1,4 @@
+import {syncAppearanceChrome} from './appearance-chrome';
 export const COLOR_SCHEME_KEY = 'porchday.color-scheme.v1';
 
 export type ColorSchemePreference = 'light' | 'dark' | 'system';
@@ -84,7 +85,7 @@ export const colorSchemeStore = createColorSchemeStore({
     const root = document.documentElement;
     root.dataset.colorScheme = scheme;
     root.dataset.colorPreference = preference;
-    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', scheme === 'dark' ? '#2a1a10' : '#365e73');
+    syncAppearanceChrome();
   },
   listenStorage(receive) {
     const listener = (event: StorageEvent) => {

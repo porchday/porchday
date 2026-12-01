@@ -385,3 +385,9 @@ Christmas, Hanukkah and Winter are available in Background controls and encrypte
 The seasonal release also gives the shared corn icon a white mark on winter slate blue with dense, evenly scattered snowflakes in two sizes (the smaller is 20% smaller), regenerating browser/PWA, iOS and macOS icon assets from the existing vector. Signed native app icon distribution requires a later native binary; web/PWA icon delivery is part of this deployment.
 
 Seasonal release verification: exact-source iOS simulator and macOS CI passed for `06e64a4`; shared hosted themes and the web/PWA icon are deployed. See [November 30 release evidence](evidence/seasonal-release-2026-11-30.md). Physical-device visual acceptance and signed native icon distribution remain pending.
+
+### Full seasonal palettes — November 30
+
+Owner follow-up expands Christmas, Hanukkah and Winter from wallpaper choices to complete light/dark palettes. The shared hosted UI provides identical responsive surfaces, controls, wordmarks and CSS-masked corn marks on iOS and macOS. The existing appearance bridge receives the selected opaque root background; no new bridge command is needed. Browser theme-color updates on both background and color-scheme changes. The prepaint script restores the seasonal choice before rendering. Native app icon artwork is unchanged from the snowy source catalogs.
+
+Automated Chromium/WebKit checks exercise all 12 theme × scheme × width combinations on synthetic member and login screens, including branding contrast, overflow, reload and cross-tab synchronization. Exact-source iOS simulator and macOS CI remain production gates. Physical-device appearance remains needs verification under #248; no new signed binary distribution is claimed.

@@ -8,4 +8,11 @@
   if (preference === 'system') try { dark = matchMedia('(prefers-color-scheme: dark)').matches; } catch (error) { /* unsupported */ }
   root.dataset.colorScheme = dark ? 'dark' : 'light';
   root.dataset.colorPreference = preference;
+  // Seasonal palettes must also be selected before the first stylesheet paints.
+  try {
+    var appearance = JSON.parse(localStorage.getItem('porchday.site-appearance.v1') || 'null');
+    if (appearance && appearance.v === 1 && Object.keys(appearance).length === 2 &&
+        ['christmas', 'hanukkah', 'winter'].indexOf(appearance.mode) !== -1)
+      root.dataset.siteBackground = appearance.mode;
+  } catch (error) { /* malformed or blocked storage keeps the default */ }
 })();
