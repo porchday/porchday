@@ -1,17 +1,16 @@
 import {describe,expect,it,vi} from 'vitest';
 import {initializeEmptyProfile} from '../src/initial-profile';
 import {ApiError,type Content,type EncryptedEnvelope} from '../src/api';
-import {WALLPAPERS} from '../src/wallpaper';
 
 const envelope = () => ({ciphertext:crypto.randomUUID()}) as unknown as EncryptedEnvelope;
 
-describe('starter wallpaper persistence',()=>{
+describe('empty personal profile persistence',()=>{
  it('preserves any saved profile, including older profiles without a wallpaper',async()=>{
   const seal=vi.fn(),save=vi.fn();
   expect(await initializeEmptyProfile({read:async()=>({envelope:envelope()}),seal,save})).toBe(false);
   expect(seal).not.toHaveBeenCalled();expect(save).not.toHaveBeenCalled();
  });
- it('encrypts one allowed choice and reuses the saved profile on later unlocks',async()=>{
+ it('encrypts empty personal fields and reuses the saved profile on later unlocks',async()=>{
   let stored:EncryptedEnvelope|null=null;
   const payloads:Content[]=[];
   const io={read:async()=>({envelope:stored}),seal:async(profile:Content)=>{payloads.push(profile);return envelope();},save:async(value:EncryptedEnvelope)=>{stored=value;}};
@@ -19,7 +18,7 @@ describe('starter wallpaper persistence',()=>{
   const original=stored;
   expect(await initializeEmptyProfile(io)).toBe(false);
   expect(stored).toBe(original);expect(payloads).toHaveLength(1);
-  expect(WALLPAPERS.map(p=>p.id)).toContain(payloads[0].wallpaper);
+  expect(payloads[0]).toEqual({displayName:'',bio:'',interests:'',status:''});
  });
  it('lets a concurrent saved profile win without replacing it',async()=>{
   let stored:EncryptedEnvelope|null=null;
@@ -32,7 +31,7 @@ describe('starter wallpaper persistence',()=>{
   expect(results.filter(Boolean)).toHaveLength(1);expect(candidates).toHaveLength(2);
   expect(stored).toBe(candidates[0]);
  });
- it('can recover an ambiguous committed save without randomizing again',async()=>{
+ it('can recover an ambiguous committed save without creating another profile',async()=>{
   let stored:EncryptedEnvelope|null=null;const seal=vi.fn(async()=>envelope());
   const io={read:async()=>({envelope:stored}),seal,save:async(value:EncryptedEnvelope)=>{stored=value;throw new Error('transport unavailable');}};
   await expect(initializeEmptyProfile(io)).rejects.toThrow('transport unavailable');

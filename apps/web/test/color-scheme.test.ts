@@ -80,7 +80,7 @@ describe('Dark stylesheet',()=>{
 describe('Seasonal first paint',()=>{
   const script=readFileSync(resolve(import.meta.dirname,'../public/color-scheme.js'),'utf8');
   it('restores only allowlisted seasonal choices before app startup in either scheme',()=>{
-    for(const mode of ['christmas','hanukkah','winter']) for(const dark of [false,true]) {
+    for(const mode of ['clean','christmas','hanukkah','winter']) for(const dark of [false,true]) {
       const root={dataset:{} as Record<string,string>};
       runInNewContext(script,{document:{documentElement:root},localStorage:{getItem:(key:string)=>key==='porchday.site-appearance.v1'?JSON.stringify({v:1,mode}):'system'},matchMedia:()=>({matches:dark})});
       expect(root.dataset).toMatchObject({siteBackground:mode,colorScheme:dark?'dark':'light'});
@@ -88,7 +88,7 @@ describe('Seasonal first paint',()=>{
     for(const saved of ['not json','null','{"v":1,"mode":"christmas","extra":true}','{"v":2,"mode":"winter"}','{"v":1,"mode":"url(evil)"}']) {
       const root={dataset:{} as Record<string,string>};
       runInNewContext(script,{document:{documentElement:root},localStorage:{getItem:(key:string)=>key==='porchday.site-appearance.v1'?saved:'light'}});
-      expect(root.dataset.siteBackground).toBeUndefined();
+      expect(root.dataset.siteBackground).toBe('clean');
     }
   });
 });

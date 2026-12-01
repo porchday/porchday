@@ -1,4 +1,3 @@
-import { SEASONAL_THEMES } from "./site-appearance";
 import { HistoryChoice } from "./HistoryChoice";
 export { HistoryChoice } from "./HistoryChoice";
 import { GroupInviteForm } from "./GroupInviteForm";
@@ -32,7 +31,6 @@ import type { MediaPayload, Device } from "./api";
 import { AssetPicker, useAssetUpload, type PendingAsset } from "./Media";
 import { Fingerprint } from "./vault";
 import { planSurfacePhotos } from "./surface-media";
-import { wallpaperId } from "./wallpaper";
 import { PlatformInvitation } from "./PlatformInvitation";
 export function Connections() {
   const vault = useVault();
@@ -877,29 +875,6 @@ export function GroupDetail({ id }: { id: string }) {
     </>
   );
 }
-export const THEMES = [
-  ...SEASONAL_THEMES,
-  {
-    id: "sage",
-    label: "Green",
-    description: "Green and cream",
-  },
-  {
-    id: "apricot",
-    label: "Peach",
-    description: "Peach and cream",
-  },
-  {
-    id: "lavender",
-    label: "Purple",
-    description: "Purple and cream",
-  },
-  {
-    id: "ink",
-    label: "Blue",
-    description: "Blue and cream",
-  },
-];
 export function Wall({ id }: { id?: string }) {
   const vault = useVault();
   const own = !id || id === vault.member.id;
@@ -908,7 +883,6 @@ export function Wall({ id }: { id?: string }) {
   const [loaded, setLoaded] = useState<{target:string;profile:Content|null;handle:string}>({target,profile:null,handle:own?vault.member.handle:""});
   const profile = loaded.target === target ? loaded.profile : null;
   const handle = loaded.target === target ? loaded.handle : own ? vault.member.handle : "";
-  const [standard, setStandard] = useState(false);
   const [version, setVersion] = useState(0);
   const [loadError, setLoadError] = useState("");
   useEffect(() => {
@@ -930,14 +904,9 @@ export function Wall({ id }: { id?: string }) {
     })().catch(() => { if (!canceled) setLoadError("Could not load this profile. Please try again."); });
     return () => { canceled = true; controller.abort(); };
   }, [target, own ? vault.profileVersion : 0]);
-  useEffect(() => { setStandard(false); }, [target]);
-  const theme = standard ? "sage" : String(profile?.theme || "sage");
-  const wallpaper = standard ? "none" : wallpaperId(profile?.wallpaper);
   return (
-    <div className={`personal-wall wallpaper-${wallpaper}`}>
-      <section
-        className={`wall-header theme-${THEMES.some((t) => t.id === theme) ? theme : "sage"} ${!standard && profile?.font === "sans" ? "profile-font-sans" : ""} ${!standard && profile?.sectionOrder === "interests-first" ? "interests-first" : ""}`}
-      >
+    <div className="personal-wall">
+      <section className="wall-header site-themed-profile">
         <div className="wall-cover">
           {profile?.cover && (
             <div className="profile-cover-photo">
@@ -948,30 +917,18 @@ export function Wall({ id }: { id?: string }) {
         </div>
         <div className="wall-profile" style={{flexWrap:"wrap"}}>
           <MemberAvatar memberId={id || vault.member.id}
-            name={String(profile?.displayName || handle || "?")} size="large" theme={theme} />
+            name={String(profile?.displayName || handle || "?")} size="large" />
           <div style={{flex:"1 1 12rem",minWidth:0,overflowWrap:"anywhere"}}>
             <h1>{profile?.displayName || `@${handle || "Member"}`}</h1>
             <p>@{handle || "private"}</p>
           </div>
-          {own ? (
+          {own && (
             <a href="/settings/profile" className="button outline compact">
               <Icon name="edit" size={16} />
               Edit profile
             </a>
-          ) : (
-            <button
-              className="text-button"
-              onClick={() => setStandard(!standard)}
-            >
-              {standard ? "View personal theme" : "Use standard theme"}
-            </button>
           )}
         </div>
-        {profile?.background && !standard && (
-          <div className="profile-background-preview">
-            <EncryptedPhoto media={profile.background as MediaPayload} />
-          </div>
-        )}
         {profile?.bio && <p className="profile-bio">{profile.bio}</p>}
         {profile?.interests && (
           <div className="interest-tags">

@@ -22,7 +22,7 @@ const envelope = (id, kind, payload, authorId = owner) => ({ context: { id, kind
 let signedIn = true;
 let activePhoto = photo, denied = false, jpeg = '', reads = 0;
 const person = { id: owner, handle: 'sample', status: 'active', connection_count: 1 };
-const ownProfile = () => envelope(owner, 'profile', { displayName: 'Sample Person', ...(activePhoto ? { avatar: { id: activePhoto } } : {}) });
+const ownProfile = () => envelope(owner, 'profile', { displayName: 'Sample Person', theme: 'apricot', wallpaper: 'orange-checker', font: 'sans', sectionOrder: 'interests-first', background: {id: 'legacy-background'}, bio: 'Sample bio', interests: 'Gardening', ...(activePhoto ? { avatar: { id: activePhoto } } : {}) });
 const post = { id: postId, author_id: owner, created_at: now, expires_at: null, effective_expires_at: null, envelope: envelope(postId, 'post', { text: 'Sample post' }) };
 const comment = { id: '00000000-0000-4000-8000-000000000008', post_id: postId, parent_id: null, author_id: owner, created_at: now, expires_at: null, envelope: envelope('00000000-0000-4000-8000-000000000008', 'comment', { text: 'Sample comment' }) };
 const bundle = await build({ absWorkingDir: root, entryPoints: ['apps/web/src/main.tsx'], bundle: true, write: false, outdir: 'unused-avatar-test', format: 'esm', platform: 'browser', define: { 'process.env.NODE_ENV': '"production"' }, plugins: [{ name: 'synthetic-vault', setup(b) {
@@ -79,11 +79,13 @@ try {
    const errors=[];page.on('pageerror',e=>errors.push(e.message));
    // Photo content is synthetic; no production request or member data is used.
    jpeg=await page.evaluate(()=>{const c=document.createElement('canvas');c.width=c.height=48;return c.toDataURL('image/jpeg').split(',')[1];});
-   for(const width of [1280,390]) for(const mode of ['light','dark']) for(const theme of ['Christmas','Hanukkah','Winter']) {
+   for(const width of [1280,390]) for(const mode of ['light','dark']) for(const theme of ['Clean','Christmas','Hanukkah','Winter']) {
     signedIn=true;await page.setViewportSize({width,height:900});await page.goto(origin+'/wall');
     await page.getByRole('button',{name:theme,exact:true}).click();
     await page.getByRole('button',{name:mode==='light'?'Light':'Dark',exact:true}).click();
     await page.reload();await page.waitForSelector('.wall-profile');
+    assert.equal(await page.locator('.profile-background-preview, .wallpaper-orange-checker, .theme-apricot, .interests-first, .profile-font-sans').count(),0);
+    assert.equal(await page.getByRole('button',{name:/Use standard theme|View personal theme/}).count(),0);
     const inspect=()=>{
      const rgb=s=>(s.match(/[\d.]+/g)||[]).map(Number);
      const luminance=s=>rgb(s).slice(0,3).map(x=>{x/=255;return x<=.04045?x/12.92:((x+.055)/1.055)**2.4}).reduce((v,x,i)=>v+x*[.2126,.7152,.0722][i],0);
@@ -113,9 +115,9 @@ try {
     assert(luminance(media.background)<.08,'media canvas stays dark');assert((luminance(media.caption)+.05)/(luminance(media.background)+.05)>=4.5);
     const peer=await context.newPage();await peer.goto(origin+'/wall');await peer.waitForSelector('.wall-profile');
     assert.equal(await peer.locator('html').getAttribute('data-site-background'),theme.toLowerCase());
-    await page.getByRole('button',{name:'Autumn',exact:true}).click();
-    await peer.waitForFunction(()=>document.documentElement.dataset.siteBackground==='autumn');
-    assert.equal(await peer.evaluate(()=>getComputedStyle(document.documentElement).getPropertyValue('--season-paper').trim()),'');
+    await page.getByRole('button',{name:theme==='Clean'?'Winter':'Clean',exact:true}).click();
+    await peer.waitForFunction(t=>document.documentElement.dataset.siteBackground===t,theme==='Clean'?'winter':'clean');
+    assert.notEqual(await peer.evaluate(()=>getComputedStyle(document.documentElement).getPropertyValue('--season-paper').trim()),'');
     await page.getByRole('button',{name:theme,exact:true}).click();
     await peer.waitForFunction(t=>document.documentElement.dataset.siteBackground===t,theme.toLowerCase());await peer.close();
     await page.evaluate(()=>scrollTo(0,0));
@@ -130,8 +132,12 @@ try {
     if(engineName==='chromium')await page.screenshot({path:`${output}/${theme}-${mode}-${width}-login.png`,fullPage:true});
     results.push({engine:engineName,width,...report});
    }
-   assert.equal(new Set(results.filter(r=>r.engine===engineName&&r.width===1280).map(r=>r.chrome)).size,6,'all six theme/scheme palettes have distinct chrome');
-   assert.deepEqual(errors,[]);console.log(engineName+': 12 palettes, member/login, branding, contrast, persistence and cross-tab checks passed');
+   assert.equal(new Set(results.filter(r=>r.engine===engineName&&r.width===1280).map(r=>r.chrome)).size,8,'all eight theme/scheme palettes have distinct chrome');
+   signedIn=true;await page.goto(origin+'/settings/profile');
+   await page.getByRole('heading',{name:'Profile photos',exact:true}).waitFor();
+   assert.equal(await page.getByText(/Tiled wallpaper|Profile colors|Profile heading style|Profile sections|Wall background/, {exact:true}).count(),0);
+   assert.equal(await page.getByRole('group',{name:'Theme',exact:true}).getByRole('button').count(),4);
+   assert.deepEqual(errors,[]);console.log(engineName+': 16 palettes, member/login, branding, contrast, persistence and cross-tab checks passed');
   }finally{await browser.close();}
  }
  await writeFile(output+'/acceptance.json',JSON.stringify({passed:true,results},null,2));

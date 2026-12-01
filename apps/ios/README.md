@@ -63,7 +63,7 @@ Export defaults to encryption with a separate archive secret; plaintext ZIP is a
 
 Profile wallpapers use the same four curated IDs as the web client: `porch-stars`, `orange-checker`, `sunny-daisies`, `midnight-diamonds`, plus `none`. SwiftUI draws these locally; profile values cannot become URLs, markup or code. On first unlocked access, an account without a saved profile gets a random choice through revision-one creation. An existing profile always wins, and conflicting saves are reread without overwriting. Failure of this cosmetic setup leaves account access and keys intact.
 
-The editor previews and changes the stored choice. Export/import and unrelated edits retain it, including unknown future values, which render without a pattern. The device-local **Use standard theme** switch hides wallpapers, custom background photos, heading styles and section order without changing encrypted profiles. This is separate from the web site's device-local Autumn/Clean/generated background controls.
+Appearance is now selected through the shared footer Theme picker: Clean plus the current seasonal set. Personal appearance controls and rendering are retired. Existing encrypted appearance fields and wall-background references are preserved during unrelated edits; profile and cover photos remain editable. Legacy Swift profile views follow the standard app presentation.
 
 ## Physical devices and distribution
 
