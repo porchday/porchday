@@ -10,6 +10,7 @@
 :where([data-color-scheme="dark"]) .logo-mark { filter: none; }
 
 :root[data-site-background="christmas"] {
+  --season-canvas: #10271e;
   --site-background-color: #193c32;
   --site-background-image: url('/seasonal-christmas.svg');
   --season-paper: #f6fff8;
@@ -26,6 +27,7 @@
   --season-header-ink: #ffffff;
 }
 :root[data-site-background="hanukkah"] {
+  --season-canvas: #111d3b;
   --site-background-color: #172d52;
   --site-background-image: url('/seasonal-hanukkah.svg');
   --season-paper: #f7f9ff;
@@ -42,6 +44,7 @@
   --season-header-ink: #ffffff;
 }
 :root[data-site-background="winter"] {
+  --season-canvas: #102b38;
   --site-background-color: #263e50;
   --site-background-image: url('/seasonal-winter.svg');
   --season-paper: #f4fdff;

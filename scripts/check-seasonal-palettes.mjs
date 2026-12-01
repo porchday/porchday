@@ -103,6 +103,14 @@ try {
     const report=await page.evaluate(inspect);
     assert.equal(report.theme,theme.toLowerCase());assert.equal(report.mode,mode);assert.equal(report.overflow,false);
     for(const check of report.checks){assert.equal(check.orange,false,JSON.stringify({theme,mode,width,...check}));if(['.logo','.logo-dot','.nav-item.active','.button.primary','.feed-heading > span','.feed-heading button','.feed-heading a'].includes(check.selector))assert.ok(check.contrast>=4.5,JSON.stringify({theme,mode,width,...check}));if(check.mask)assert.ok(check.mask.includes('/logo.svg'));}
+    // Media canvases must stay dark even in light mode, with readable captions.
+    const media=await page.evaluate(()=>{
+      const viewer=document.createElement('dialog');viewer.className='photo-viewer';
+      const caption=document.createElement('p');caption.className='photo-viewer-caption';caption.textContent='Synthetic media caption';viewer.append(caption);document.body.append(viewer);viewer.showModal();
+      const result={background:getComputedStyle(viewer).backgroundColor,caption:getComputedStyle(caption).color};viewer.close();viewer.remove();return result;
+    });
+    const luminance=color=>color.match(/[\d.]+/g).slice(0,3).map(Number).map(x=>{x/=255;return x<=.04045?x/12.92:((x+.055)/1.055)**2.4}).reduce((v,x,i)=>v+x*[.2126,.7152,.0722][i],0);
+    assert(luminance(media.background)<.08,'media canvas stays dark');assert((luminance(media.caption)+.05)/(luminance(media.background)+.05)>=4.5);
     const peer=await context.newPage();await peer.goto(origin+'/wall');await peer.waitForSelector('.wall-profile');
     assert.equal(await peer.locator('html').getAttribute('data-site-background'),theme.toLowerCase());
     await page.getByRole('button',{name:'Autumn',exact:true}).click();

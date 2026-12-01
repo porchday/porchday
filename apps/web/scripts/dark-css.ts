@@ -285,7 +285,7 @@ function seasonalValue(property: string, value: string, dark: boolean): string {
     const L = toOklab(color)[0], role = roleFor(property,color);
     const token = /shadow$/.test(property) ? (L > 0.8 ? 'paper' : 'line')
       : role === 'border' ? (L < 0.55 ? 'line-strong' : 'line')
-      : role === 'surface' ? (L > 0.94 ? 'paper' : L > 0.82 ? 'surface' : L > 0.66 ? 'soft' : 'solid')
+      : role === 'surface' ? (L < 0.4 ? 'canvas' : L > 0.94 ? 'paper' : L > 0.82 ? 'surface' : L > 0.66 ? 'soft' : 'solid')
       : L > 0.85 ? 'on-solid' : !neutral && max-min > 45 && L > 0.35 ? 'accent' : L > 0.5 ? 'muted' : 'ink';
     return alpha < 1 ? `color-mix(in srgb, var(--season-${token}) ${Math.round(alpha*100)}%, transparent)` : `var(--season-${token})`;
   })).join('');
