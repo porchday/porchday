@@ -377,3 +377,33 @@ This candidate changes operator monitoring, capability-protected monitor inboxes
 ## Incident review readback
 
 November 27 operator-only audit: completed incident review readback now fetches exact-turn messages when the daemon returns `itemsView: notLoaded` with an empty items array. No app/API, native capability, permission or distribution behavior changes. Existing native implementation and physical-device follow-up statuses remain unchanged; exact-source iOS/macOS CI still gates installation.
+
+## Seasonal themes — November 30
+
+Christmas, Hanukkah and Winter are available in Background controls and encrypted profile colors. The release iOS/macOS apps use the same hosted UI in persistent WKWebViews, including local preference storage, the profile editor, standard-theme override and bundled SVG tiles. The existing ShellAppearance bridge already accepts their opaque background colors. No native bridge or signed binary changes are needed. Exact-source iOS/macOS CI is required before activation; physical-device visual acceptance remains a follow-up under #248.
+
+The seasonal release also gives the shared corn icon a white mark on winter slate blue with dense, evenly scattered snowflakes in two sizes (the smaller is 20% smaller), regenerating browser/PWA, iOS and macOS icon assets from the existing vector. Signed native app icon distribution requires a later native binary; web/PWA icon delivery is part of this deployment.
+
+Seasonal release verification: exact-source iOS simulator and macOS CI passed for `06e64a4`; shared hosted themes and the web/PWA icon are deployed. See [November 30 release evidence](evidence/seasonal-release-2026-11-30.md). Physical-device visual acceptance and signed native icon distribution remain pending.
+
+### Full seasonal palettes — November 30
+
+Owner follow-up expands Christmas, Hanukkah and Winter from wallpaper choices to complete light/dark palettes. The shared hosted UI provides identical responsive surfaces, controls, wordmarks and CSS-masked corn marks on iOS and macOS. The existing appearance bridge receives the selected opaque root background; no new bridge command is needed. Browser theme-color updates on both background and color-scheme changes. The prepaint script restores the seasonal choice before rendering. Native app icon artwork is unchanged from the snowy source catalogs.
+
+Automated Chromium/WebKit checks exercise all 12 theme × scheme × width combinations on synthetic member and login screens, including branding contrast, overflow, reload and cross-tab synchronization. Exact-source iOS simulator and macOS CI remain production gates. Physical-device appearance remains needs verification under #248; no new signed binary distribution is claimed.
+
+Full-palette release verification: source `5e4d6ae` passed exact-source iOS simulator/macOS CI and is deployed. [Evidence](evidence/seasonal-palettes-2026-11-30.md) records Chromium/WebKit and hosted light/dark/mobile/desktop checks. Physical-device visual acceptance remains pending.
+
+### Seasonal keyboard focus contrast — November 30
+
+Live review found the keyboard skip link reused the text-ink token as its background, making its white label unreadable in dark palettes. It now uses an explicitly paired solid background and white label, shared by iOS/macOS hosted UI. The Chromium/WebKit regression focuses the real link on every theme/scheme/viewport combination and checks at least 4.5:1 contrast. No native bridge or binary change is needed; exact-source native CI remains required, and physical keyboard/device acceptance remains a follow-up under #248.
+
+Keyboard contrast follow-up verified: source `7e19e84` passed exact-source web/iOS/macOS CI, staging, and production checks, including focused-link contrast in all 12 hosted combinations. [Release evidence](evidence/seasonal-palettes-2026-11-30.md). Physical-device acceptance remains pending.
+
+### Unified theme picker — November 30
+
+The shared iOS/macOS hosted UI uses one footer Theme picker: Clean is permanently available alongside the curated Christmas, Hanukkah and Winter set. Clean has neutral light/dark surfaces and branding. Retired browser choices fall back to Clean without rewriting stored data. Personal wallpaper, colors, heading style, section order and wall-background controls/rendering are removed; profile photos, cover photos and personal content remain. Legacy Swift profile views/editors also stop applying or modifying personal appearance. Existing encrypted appearance/background references survive unrelated edits, with no media deletion or reattachment. New profiles contain personal fields only.
+
+The native appearance observer now observes color-scheme changes as well as theme changes so Clean's light/dark root background updates the shell. Exact-source iOS simulator and macOS CI are required before production. Chromium/WebKit exercise all 16 theme/scheme/viewport combinations and retired profile appearance. Physical-device visual checks and signed binary distribution remain follow-ups under #248/#49/#114.
+
+Unified picker release verified: source `e9f9d36` passed exact-source full CI, iOS simulator/tests/launch and macOS build/contracts, followed by staging and production activation and all hosted palette checks. [Release evidence](evidence/unified-theme-picker-2026-11-30.md). Shared hosted UI is live; the updated bridge source is available but no new signed binary distribution or physical-device acceptance is claimed.

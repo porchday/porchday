@@ -6,23 +6,23 @@ final class ProfileWallpaperTests: XCTestCase {
     @MainActor func testStarterIsPersistedOnceAndNeverRerolled() async throws {
         var stored: JSON = .object(["envelope": .null])
         var payload: JSON = .null
-        var choices = 0
         var writes = 0
         let first = try await InitialProfileWallpaper.initialize(read: { stored }, create: { value in
             writes += 1; payload = value
             stored = .object(["envelope": .object(["context": .object(["revision": .number(1)]), "ciphertext": .string("synthetic saved envelope")])])
-        }, choose: { choices += 1; return .sunnyDaisies })
-        let second = try await InitialProfileWallpaper.initialize(read: { stored }, create: { _ in writes += 1 }, choose: { choices += 1; return .porchStars })
+        })
+        let second = try await InitialProfileWallpaper.initialize(read: { stored }, create: { _ in writes += 1 })
         XCTAssertTrue(first); XCTAssertFalse(second)
-        XCTAssertEqual(writes, 1); XCTAssertEqual(choices, 1)
-        XCTAssertEqual(payload["wallpaper"], .string("sunny-daisies"))
-        XCTAssertEqual(payload["theme"], .string("apricot"))
+        XCTAssertEqual(writes, 1)
+        XCTAssertEqual(payload["wallpaper"], .null)
+        XCTAssertEqual(payload["theme"], .null)
+        XCTAssertEqual(payload["displayName"], .string(""))
     }
 
     @MainActor func testOlderOrUnknownSavedProfileIsNeverReplaced() async throws {
         let saved: [JSON] = [.object(["ciphertext": .string("older profile without wallpaper")]), .string("future envelope")]
         for envelope in saved {
-            let created = try await InitialProfileWallpaper.initialize(read: { .object(["envelope": envelope]) }, create: { _ in XCTFail("Existing data must win") }, choose: { XCTFail("No reroll"); return .porchStars })
+            let created = try await InitialProfileWallpaper.initialize(read: { .object(["envelope": envelope]) }, create: { _ in XCTFail("Existing data must win") })
             XCTAssertFalse(created)
         }
     }
@@ -46,7 +46,7 @@ final class ProfileWallpaperTests: XCTestCase {
         }, create: { _ in
             writes += 1
             throw PorchError.api(code: "REVISION_CHANGED", message: "Conflict", details: .null)
-        }, choose: { .orangeChecker })
+        })
         XCTAssertFalse(created); XCTAssertEqual(reads, 2); XCTAssertEqual(writes, 1)
     }
 
@@ -55,7 +55,7 @@ final class ProfileWallpaperTests: XCTestCase {
         do {
             _ = try await InitialProfileWallpaper.initialize(read: { .object([:]) }, create: { _ in
                 writes += 1; throw PorchError.api(code: "UNAVAILABLE", message: "Try later", details: .null)
-            }, choose: { .midnightDiamonds })
+            })
             XCTFail("The caller must know the cosmetic save was unavailable")
         } catch { XCTAssertEqual(writes, 1) }
     }

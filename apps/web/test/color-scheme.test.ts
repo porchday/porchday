@@ -5,6 +5,7 @@ import {createElement} from 'react';
 import {renderToStaticMarkup} from 'react-dom/server';
 import {ColorSchemeControls} from '../src/ColorSchemeControls';
 import {COLOR_SCHEME_KEY,createColorSchemeStore,parseColorScheme,type ColorSchemeEnvironment} from '../src/color-scheme';
+import {runInNewContext} from 'node:vm';
 import {buildDarkCss} from '../scripts/dark-css';
 
 function browser(saved: string | null = null, systemDark = false) {
@@ -73,5 +74,21 @@ describe('Dark stylesheet',()=>{
   it('is applied before first paint by a same-origin script using the same key',()=>{
     expect(readFileSync(resolve(web,'public/color-scheme.js'),'utf8')).toContain(`'${COLOR_SCHEME_KEY}'`);
     expect(readFileSync(resolve(web,'index.html'),'utf8')).toMatch(/<script src="\/color-scheme\.js"><\/script>\s*<link rel="icon"/);
+  });
+});
+
+describe('Seasonal first paint',()=>{
+  const script=readFileSync(resolve(import.meta.dirname,'../public/color-scheme.js'),'utf8');
+  it('restores only allowlisted seasonal choices before app startup in either scheme',()=>{
+    for(const mode of ['clean','christmas','hanukkah','winter']) for(const dark of [false,true]) {
+      const root={dataset:{} as Record<string,string>};
+      runInNewContext(script,{document:{documentElement:root},localStorage:{getItem:(key:string)=>key==='porchday.site-appearance.v1'?JSON.stringify({v:1,mode}):'system'},matchMedia:()=>({matches:dark})});
+      expect(root.dataset).toMatchObject({siteBackground:mode,colorScheme:dark?'dark':'light'});
+    }
+    for(const saved of ['not json','null','{"v":1,"mode":"christmas","extra":true}','{"v":2,"mode":"winter"}','{"v":1,"mode":"url(evil)"}']) {
+      const root={dataset:{} as Record<string,string>};
+      runInNewContext(script,{document:{documentElement:root},localStorage:{getItem:(key:string)=>key==='porchday.site-appearance.v1'?saved:'light'}});
+      expect(root.dataset.siteBackground).toBe('clean');
+    }
   });
 });

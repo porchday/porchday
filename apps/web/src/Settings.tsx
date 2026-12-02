@@ -32,7 +32,6 @@ import {
   navigate,
 } from "./ui";
 import { useVault, Fingerprint } from "./vault";
-import { THEMES } from "./Community";
 import { IntegrationGrantDetails, RegisterIntegration } from "./Integrations";
 import { EmailSettings, MfaSettings } from "./AccountSecurity";
 import { AssetPicker, useAssetUpload, type PendingAsset } from "./Media";
@@ -40,8 +39,7 @@ import { DataTransfer } from "./DataTransfer";
 import { PerformanceTracing } from "./PerformanceTracing";
 import { TimeSettings } from "./TimeSettings";
 import { enableCurrentPush, disableAllPush, currentPushStatus, type CurrentPushStatus } from "./push";
-import { PROFILE_SLOTS, planSurfacePhotos } from "./surface-media";
-import { WALLPAPERS, wallpaperId } from "./wallpaper";
+import { planSurfacePhotos } from "./surface-media";
 import { DeletionUnconfirmedError, requestAccountDeletion } from "./account-deletion";
 import { profileRefreshState } from "./profile-refresh";
 export function Settings({
@@ -93,7 +91,8 @@ export function Settings({
     </>
   );
 }
-const emptyProfile = (): Content => ({ displayName: "", bio: "", interests: "", status: "", theme: "sage", font: "serif", sectionOrder: "about-first" });
+const EDITABLE_PROFILE_PHOTOS = ["avatar", "cover"] as const;
+const emptyProfile = (): Content => ({ displayName: "", bio: "", interests: "", status: "" });
 function ProfileSettings() {
   const vault = useVault();
   const [profile, setProfile] = useState<Content>(emptyProfile);
@@ -104,7 +103,6 @@ function ProfileSettings() {
   const [assets, setAssets] = useState<Record<string, PendingAsset | null>>({
     avatar: null,
     cover: null,
-    background: null,
   });
   const [removedAssets, setRemovedAssets] = useState<Record<string, boolean>>(
     {},
@@ -168,7 +166,7 @@ function ProfileSettings() {
     await action.run(async () => {
       const plan = planSurfacePhotos(
         profile,
-        PROFILE_SLOTS,
+        EDITABLE_PROFILE_PHOTOS,
         assets,
         removedAssets,
       );
@@ -295,16 +293,14 @@ function ProfileSettings() {
           this device before upload.
         </p>
         <div className="profile-asset-grid">
-          {PROFILE_SLOTS.map((slot) => (
+          {EDITABLE_PROFILE_PHOTOS.map((slot) => (
             <AssetPicker
               key={slot}
               slot={slot}
               label={
                 slot === "avatar"
                   ? "Profile photo"
-                  : slot === "cover"
-                    ? "Cover photo"
-                    : "Wall background"
+                  : "Cover photo"
               }
               asset={assets[slot]}
               current={profile[slot]}
@@ -319,79 +315,6 @@ function ProfileSettings() {
               })}
             />
           ))}
-        </div>
-      </section>
-      <section className="panel form-stack">
-        <h2>Theme</h2>
-        <p>
-          Curated themes keep text readable and
-          don’t run scripts or load outside trackers.
-        </p>
-        <h3>Tiled wallpaper</h3>
-        <p className="small-copy">
-          Pick a pattern for the space around your wall. Text and photos stay on
-          readable panels. Your choice is saved with your encrypted profile.
-        </p>
-        <div className="wallpaper-grid" role="group" aria-label="Tiled wallpaper">
-          {[{ id: "none", label: "No wallpaper", description: "Keep this wall simple" }, ...WALLPAPERS].map((wallpaper) => (
-            <button
-              key={wallpaper.id}
-              type="button"
-              className={`wallpaper-choice ${wallpaperId(profile.wallpaper) === wallpaper.id ? "chosen" : ""}`}
-              aria-pressed={wallpaperId(profile.wallpaper) === wallpaper.id}
-              onClick={() => update("wallpaper", wallpaper.id)}
-            >
-              <span className={`wallpaper-preview wallpaper-${wallpaper.id}`} aria-hidden="true" />
-              <strong>{wallpaper.label}</strong>
-              <small>{wallpaper.description}</small>
-            </button>
-          ))}
-        </div>
-        <h3>Profile colors</h3>
-        <div className="theme-grid">
-          {THEMES.map((theme) => (
-            <button
-              key={theme.id}
-              type="button"
-              className={`theme-choice ${theme.id} ${profile.theme === theme.id ? "chosen" : ""}`}
-              aria-pressed={profile.theme === theme.id}
-              onClick={() => update("theme", theme.id)}
-            >
-              <span className="theme-swatch">
-                <span>Profile preview</span>
-                <Icon name={theme.id === "sage" ? "leaf" : "sun"} />
-              </span>
-              <strong>{theme.label}</strong>
-              <small>{theme.description}</small>
-              {profile.theme === theme.id && (
-                <span className="theme-check">
-                  <Icon name="check" size={14} />
-                </span>
-              )}
-            </button>
-          ))}
-        </div>
-        <div className="two-fields">
-          <label className="field">
-            <span>Profile heading style</span>
-            <select
-              value={String(profile.font || "serif")}
-              onChange={(e) => update("font", e.target.value)}
-            >
-              <option value="serif">Serif</option>
-              <option value="sans">Simple sans serif</option>
-            </select>
-          </label>
-          <label className="field">
-            <span>Profile sections</span>
-            <select
-              value={String(profile.sectionOrder || "about-first")}
-              onChange={(e) => update("sectionOrder", e.target.value)}
-            >
-              <option value="about-first">About, then interests</option>
-              <option value="interests-first">Interests, then about</option>
-            </select>
-          </label>
         </div>
       </section>
       <Alert>{action.error}</Alert>

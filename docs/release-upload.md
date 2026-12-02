@@ -675,3 +675,7 @@ form, including the unchanged root, source contents, mappings and names. Changed
 roots, added fields, altered executable bytes and any other differences still
 fail. Read-only reconciliation of an already uploaded operation uses its original
 manifest and operation ID; this comparison never authorizes uploading it again.
+
+## Audited failed inactive upload recovery
+
+A received HTTP 500 is still ambiguous. `FileUploadLease.rejectAuditedAbsent` permits an operator to archive a failed attempt only after a read-only verifier correlates a unique provider **Upload Version / failure** audit entry with the stopped original uploader, checks the complete version catalogue covering the intent interval for the operation annotation, and brackets those observations with identical provider inventories and unchanged canonical state. Retain hashes of the raw audit, original process receipt and complete verification evidence. The archive preserves the original intent, marks failure rather than success, and permanently forbids replay of that operation. Missing responses, timeouts, incomplete catalogues, missing or conflicting audits, running uploaders and changed live state remain unresolved. A new upload needs a new preparation and fresh release gates; this recovery never activates a version.

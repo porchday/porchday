@@ -1,0 +1,187 @@
+/* The corn is a mask so every wordmark and mark share the same accessible ink. */
+.logo-mark {
+  display: block;
+  flex-shrink: 0;
+  width: 40px;
+  height: 40px;
+  background-color: currentColor;
+  mask: url('/logo.svg') center / contain no-repeat;
+}
+:where([data-color-scheme="dark"]) .logo-mark { filter: none; }
+
+:root[data-site-background="christmas"] {
+  --season-canvas: #10271e;
+  --site-background-color: #193c32;
+  --site-background-image: url('/seasonal-christmas.svg');
+  --season-paper: #f6fff8;
+  --season-surface: #e5f3e9;
+  --season-soft: #c9e4d3;
+  --season-solid: #a31e3a;
+  --season-ink: #153b2b;
+  --season-muted: #3f6351;
+  --season-accent: #9b1835;
+  --season-line: #9abda8;
+  --season-line-strong: #28734b;
+  --season-on-solid: #ffffff;
+  --season-header: #155735;
+  --season-header-ink: #ffffff;
+}
+:root[data-site-background="hanukkah"] {
+  --season-canvas: #111d3b;
+  --site-background-color: #172d52;
+  --site-background-image: url('/seasonal-hanukkah.svg');
+  --season-paper: #f7f9ff;
+  --season-surface: #e8edff;
+  --season-soft: #cedaff;
+  --season-solid: #254cb5;
+  --season-ink: #152c60;
+  --season-muted: #4c5f83;
+  --season-accent: #254cb5;
+  --season-line: #a5b5d9;
+  --season-line-strong: #4467b5;
+  --season-on-solid: #ffffff;
+  --season-header: #203f92;
+  --season-header-ink: #ffffff;
+}
+:root[data-site-background="winter"] {
+  --season-canvas: #102b38;
+  --site-background-color: #263e50;
+  --site-background-image: url('/seasonal-winter.svg');
+  --season-paper: #f4fdff;
+  --season-surface: #def2f7;
+  --season-soft: #bfe3ec;
+  --season-solid: #17657d;
+  --season-ink: #193e50;
+  --season-muted: #426776;
+  --season-accent: #125b75;
+  --season-line: #92bdcd;
+  --season-line-strong: #407c93;
+  --season-on-solid: #ffffff;
+  --season-header: #28576b;
+  --season-header-ink: #ffffff;
+}
+:root[data-site-background="christmas"][data-color-scheme="dark"] {
+  --season-paper: #10271e;
+  --season-surface: #183b2c;
+  --season-soft: #25553f;
+  --season-solid: #92233f;
+  --season-ink: #e5f7e9;
+  --season-muted: #b5d5bf;
+  --season-accent: #ffb5c5;
+  --season-line: #416a50;
+  --season-line-strong: #77bb90;
+  --season-header: #174c31;
+}
+:root[data-site-background="hanukkah"][data-color-scheme="dark"] {
+  --season-paper: #111d3b;
+  --season-surface: #1b2b51;
+  --season-soft: #2c4173;
+  --season-solid: #304da0;
+  --season-ink: #ecf1ff;
+  --season-muted: #b7c8ec;
+  --season-accent: #b2caff;
+  --season-line: #475e8d;
+  --season-line-strong: #91ade8;
+  --season-header: #243e85;
+}
+:root[data-site-background="winter"][data-color-scheme="dark"] {
+  --season-paper: #102b38;
+  --season-surface: #1a3b4b;
+  --season-soft: #2a5365;
+  --season-solid: #28657d;
+  --season-ink: #e5f7ff;
+  --season-muted: #b3d2e0;
+  --season-accent: #a2e6ff;
+  --season-line: #476f82;
+  --season-line-strong: #86bbcf;
+  --season-header: #234e65;
+}
+:root:is([data-site-background="clean"], [data-site-background="christmas"], [data-site-background="hanukkah"], [data-site-background="winter"]) {
+  --cream: var(--season-surface);
+  --paper: var(--season-paper);
+  --pine: var(--season-ink);
+  --muted: var(--season-muted);
+  --line: var(--season-line);
+  --coral: var(--season-accent);
+  --sage: var(--season-soft);
+  --apricot: var(--season-soft);
+  --shadow: none;
+  --shell-theme-color: var(--season-header);
+  accent-color: var(--season-solid);
+}
+/* Prominent theme-colored bars keep the change visible even when wallpaper is
+   hidden by a full-width mobile panel. Their square geometry stays early-web. */
+:root:is([data-site-background="clean"], [data-site-background="christmas"], [data-site-background="hanukkah"], [data-site-background="winter"])
+:is(.public-header, .app-mobile-header, .sidebar > .logo, .homemade-sign,
+.classic-box > h2, .login-scrap > h2, .classic-profile-example > h2, .feed-heading) {
+  background: var(--season-header);
+  color: var(--season-header-ink);
+  border-color: var(--season-line-strong);
+}
+:root:is([data-site-background="clean"], [data-site-background="christmas"], [data-site-background="hanukkah"], [data-site-background="winter"])
+:is(.app-mobile-header, .sidebar > .logo, .homemade-sign) :is(a, .logo, .logo-dot),
+:root:is([data-site-background="clean"], [data-site-background="christmas"], [data-site-background="hanukkah"], [data-site-background="winter"]) .sidebar > .logo {
+  color: var(--season-header-ink);
+}
+:root:is([data-site-background="clean"], [data-site-background="christmas"], [data-site-background="hanukkah"], [data-site-background="winter"]) .sidebar > .logo {
+  padding: 10px 7px;
+}
+:root:is([data-site-background="clean"], [data-site-background="christmas"], [data-site-background="hanukkah"], [data-site-background="winter"])
+:is(.button.primary, .background-controls button[aria-pressed="true"], .color-scheme-controls button[aria-pressed="true"]) {
+  background: var(--season-solid);
+  border-color: var(--season-line-strong);
+  color: var(--season-on-solid);
+  box-shadow: none;
+}
+:root:is([data-site-background="clean"], [data-site-background="christmas"], [data-site-background="hanukkah"], [data-site-background="winter"])
+.button.primary:hover { background: var(--season-header); color: var(--season-header-ink); }
+:root:is([data-site-background="clean"], [data-site-background="christmas"], [data-site-background="hanukkah"], [data-site-background="winter"])
+/* Existing compact-feed typography uses important colors; match that layer. */
+.feed-heading :is(h2, h3, p, span, a, button, svg) { color: var(--season-header-ink) !important; }
+:root:is([data-site-background="clean"], [data-site-background="christmas"], [data-site-background="hanukkah"], [data-site-background="winter"])
+:is(input, textarea)::placeholder { color: var(--season-muted); opacity: 1; }
+
+:root:is([data-site-background="clean"], [data-site-background="christmas"], [data-site-background="hanukkah"], [data-site-background="winter"]) .feed-heading { padding: 10px; }
+/* --pine is text ink, which becomes pale in dark mode. The keyboard skip link
+   needs an explicitly paired solid background and label in every scheme. */
+.skip-link {
+  background: var(--season-solid, #244e43);
+  color: #ffffff;
+}
+.skip-link:hover { color: #ffffff; }
+
+:root[data-site-background="clean"] {
+  --site-background-color: #eef1f5;
+  --site-background-image: none;
+  --season-canvas: #16222e;
+  --season-paper: #ffffff;
+  --season-surface: #f3f5f7;
+  --season-soft: #e2e8ef;
+  --season-solid: #334b63;
+  --season-ink: #23354a;
+  --season-muted: #526579;
+  --season-accent: #334b63;
+  --season-line: #aebbc9;
+  --season-line-strong: #526c85;
+  --season-on-solid: #ffffff;
+  --season-header: #e7ecf1;
+  --season-header-ink: #23354a;
+}
+:root[data-site-background="clean"][data-color-scheme="dark"] {
+  --site-background-color: #111820;
+  --season-paper: #16212d;
+  --season-surface: #1e2d3c;
+  --season-soft: #2c4053;
+  --season-solid: #365873;
+  --season-ink: #e8eef5;
+  --season-muted: #b7c6d5;
+  --season-accent: #b7d5ef;
+  --season-line: #50677c;
+  --season-line-strong: #8ba7bf;
+  --season-header: #223447;
+  --season-header-ink: #e8eef5;
+}
+.site-themed-profile .wall-cover, .member-avatar {
+  background: var(--season-soft);
+  color: var(--season-ink);
+}

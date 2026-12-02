@@ -25,6 +25,13 @@ const pending: PendingAsset = {
 };
 
 describe("explicit profile and group photo removal", () => {
+  it("preserves retired appearance data without reattaching or removing its background photo", () => {
+    const current = {background: photo("legacy-wall"), theme: "apricot", wallpaper: "porch-stars", avatar: photo("avatar")};
+    const plan = planSurfacePhotos(current, ["avatar", "cover"], {}, {});
+    expect(plan.payload).toEqual(current);
+    expect(plan.uploads).toEqual([{slot: "avatar", asset: current.avatar}]);
+    expect(plan.remove_media).toEqual([]);
+  });
   it("omits only selected photo references and sends the exact original IDs and slots", () => {
     const current = {
       displayName: "Jane",

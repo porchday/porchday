@@ -666,7 +666,7 @@ const policyContent: Record<
       ],
       [
         "Personal without losing readability",
-        "Themes use constrained colors and fonts. You can view walls in the standard theme. Photos support text descriptions and reactions have written names.",
+        "Choose Clean or a seasonal theme in the footer. Light, Dark, and System controls apply throughout the app. Photos support text descriptions and reactions have written names.",
       ],
       [
         "Install or use your browser",
