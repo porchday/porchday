@@ -197,3 +197,5 @@ provider deployment, schema change, credential reset or queue change.
 ## Read-only interval review
 
 Run `node scripts/review-monitor-interval.ts <private-observations.jsonl> <start-ISO> <end-ISO>` with the maintained Node runtime. Retain its output privately with the review cutoff. The report preserves actual versus skipped failures and includes boundary coverage gaps. Replay starts with empty state and reports detection events, not delivered alerts; separately audit carry-in incidents, aggregate inboxes, exact-turn dispositions and GitHub notifications. A final passing check never makes the whole interval healthy.
+
+For retained synthetic-session outcomes, run `node scripts/review-session-reconciliation.ts <private-session-reconciliation.jsonl> <start-ISO> <end-ISO>`. Supply retained history before the start as well: continuing authorization may originate in earlier incidents. This offline command reads the sanitized history, never the cookie store, and emits aggregate counts only. A read failure or retention expiry is not successful revocation; a later 401 confirms rejection at that observation but does not identify its cause.

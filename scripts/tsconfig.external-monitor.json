@@ -17,6 +17,7 @@
     "external-monitor-store.ts",
     "external-monitor-backup.ts",
     "external-monitor-relay.ts",
-    "review-monitor-interval.ts"
+    "review-monitor-interval.ts",
+    "review-session-reconciliation.ts"
   ]
 }
