@@ -20,3 +20,14 @@ it('does not classify access after failed logout as access after acknowledged lo
 it('rejects duplicate or inconsistent evidence',()=>{
  const r=row(20,[{name:'login',ok:true}]);expect(()=>reviewInterval([r,r],start,end)).toThrow('DUPLICATE');expect(()=>reviewInterval([{...r,healthy:false}],start,end)).toThrow('INCONSISTENT');
 });
+
+it('distinguishes failed logout outcomes without rewriting failures or replaying mutations',()=>{
+ const report=reviewInterval([
+  row(20,[{name:'logout',ok:false,status:503},{name:'revocation',ok:true,status:401}]),
+  row(40,[{name:'logout',ok:false,status:503},{name:'revocation',ok:false,status:200}]),
+  row(60,[{name:'logout',ok:false,failure:'deadline'},{name:'revocation',ok:false,failure:'deadline'}]),
+  row(80,[{name:'login',ok:false,failure:'deadline'},{name:'logout',ok:false,failure:'dependency'},{name:'revocation',ok:false,failure:'dependency'}]),
+ ],start,end);
+ expect(report.failedLogoutOutcomes).toEqual({rejectedAtSubsequentCheck:1,stillAuthorized:1,unconfirmed:1});
+ expect(report.failedJourneys).toBe(4);expect(report.actualFailedChecks).toBe(6);expect(report.skippedChecks).toBe(2);expect(report.securityViolations).toBe(0);
+});
