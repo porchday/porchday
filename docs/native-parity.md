@@ -407,3 +407,9 @@ The shared iOS/macOS hosted UI uses one footer Theme picker: Clean is permanentl
 The native appearance observer now observes color-scheme changes as well as theme changes so Clean's light/dark root background updates the shell. Exact-source iOS simulator and macOS CI are required before production. Chromium/WebKit exercise all 16 theme/scheme/viewport combinations and retired profile appearance. Physical-device visual checks and signed binary distribution remain follow-ups under #248/#49/#114.
 
 Unified picker release verified: source `e9f9d36` passed exact-source full CI, iOS simulator/tests/launch and macOS build/contracts, followed by staging and production activation and all hosted palette checks. [Release evidence](evidence/unified-theme-picker-2026-11-30.md). Shared hosted UI is live; the updated bridge source is available but no new signed binary distribution or physical-device acceptance is claimed.
+
+## Readiness issue evidence
+
+December 5 audit: this release adds an explicit fixed-code allowlist to independent monitor observations, without changing web/API/iOS/macOS behavior, thresholds, authorization or response handling. Existing native capabilities remain implemented. Exact-source iOS and macOS automated release gates are required; physical-device/distribution follow-ups retain their existing status. Unknown issue text and protected snapshots are not retained.
+
+The same operator-only audit includes binding an unconfirmed watcher to the confirmed outbox incident ID before dispatch; already started/uncertain turns are not relabeled. No native user behavior changes.
