@@ -125,3 +125,16 @@ describe('external synthetic account readiness',()=>{
  });
 
 });
+
+it('retains bounded readiness issue codes while excluding private response data',async()=>{
+ const result=await probe(config,fixture(url=>url.endsWith('/health')?response({status:'unavailable',issues:['session_denial_cleanup_stale','private secret','session_denial_cleanup_stale',{secret:'private snapshot'}],snapshot:{secret:'private snapshot'}},503):undefined));
+ const check=result.checks.find(c=>c.name==='protected_readiness')!;
+ expect(check.ok).toBe(false);expect(check.status).toBe(503);expect(check.readinessIssues).toEqual(['session_denial_cleanup_stale']);expect(check.readinessIssuesUnclassified).toBe(true);
+ expect(JSON.stringify(result)).not.toContain('private');
+});
+it('never treats unknown or malformed readiness issues as healthy',async()=>{
+ for(const issues of [['unknown'],null,{secret:'private'}]){
+  const result=await probe(config,fixture(url=>url.endsWith('/health')?response({status:'ok',issues}):undefined));
+  expect(result.healthy).toBe(false);expect(result.checks.find(c=>c.name==='protected_readiness')?.readinessIssuesUnclassified).toBe(true);
+ }
+});

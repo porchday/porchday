@@ -2,7 +2,7 @@ import {monitorFetch,type ConnectionEvidence} from './external-monitor-transport
 import {AsyncLocalStorage} from 'node:async_hooks';
 /** External account-readiness probe. Only fixed checks/statuses leave this module. */
 export type ProbeConfig={environment:'staging'|'production';healthToken:string;synthetic:{id:string;email:string;password:string}};
-export type Check={name:string;connection?:ConnectionEvidence;ok:boolean;status?:number;durationMs?:number;traceId?:string;spanId?:string;phase?:'headers'|'body'|'complete';headersMs?:number;bodyMs?:number;remainingBudgetMs?:number;startedOffsetMs?:number;transportCode?:string;failure?:'deadline'|'transport_or_response'|'dependency'};
+export type Check={name:string;readinessIssues?:string[];readinessIssuesUnclassified?:boolean;connection?:ConnectionEvidence;ok:boolean;status?:number;durationMs?:number;traceId?:string;spanId?:string;phase?:'headers'|'body'|'complete';headersMs?:number;bodyMs?:number;remainingBudgetMs?:number;startedOffsetMs?:number;transportCode?:string;failure?:'deadline'|'transport_or_response'|'dependency'};
 export type Observation={v:1;at:string;environment:'staging'|'production';healthy:boolean;checks:Check[];durationMs:number;scope:'login_authorized_reads_logout_and_readiness';timing?:{version:2;journeyBudgetMs:number;legacyTenSecondJourneyExceeded:boolean}};
 // Availability is evaluated per operation; the journey cap prevents overlapping work.
 export const PROBE_REQUEST_TIMEOUT_MS=10000;
@@ -60,7 +60,13 @@ export async function probe(config:ProbeConfig,options:{fetch?:typeof fetch;now?
   await Promise.all([
    safe('protected_readiness',async()=>{
     const {response:r,value:j}=await json(origin+'/api/operations/health',{headers:{Authorization:'Bearer '+config.healthToken}});
-    return{status:r.status,ok:r.status===200&&j?.status==='ok'&&Array.isArray(j.issues)&&j.issues.length===0};
+    // Copy only explicit protocol codes. Never retain the response, arbitrary
+    // issue text, object keys, credentials or private snapshot fields.
+    const allowed=new Set(['session_denial_cleanup_stale','session_denial_pass_stale','session_denial_pass_slow','session_denial_cleanup_invalid','session_denial_cleanup_missing','session_denial_cleanup_unavailable']);
+    const issues=Array.isArray(j?.issues)?j.issues:[];
+    const readinessIssues=[...new Set(issues.filter((v:unknown):v is string=>typeof v==='string'&&allowed.has(v)))].sort();
+    return{status:r.status,ok:r.status===200&&j?.status==='ok'&&Array.isArray(j.issues)&&j.issues.length===0,
+     readinessIssues,readinessIssuesUnclassified:!Array.isArray(j?.issues)||issues.some((v:unknown)=>typeof v!=='string'||!allowed.has(v))};
    }),
    safe('anonymous_session',async()=>{const {response:r,value:j}=await json(origin+'/api/auth/get-session');return{status:r.status,ok:r.status===200&&j===null};}),
    ...(config.environment==='production'?[safe('legacy_anonymous_session',async()=>{const {response:r,value:j}=await json('https://porchday.com/api/auth/get-session');return{status:r.status,ok:r.status===200&&j===null};})]:[]),
