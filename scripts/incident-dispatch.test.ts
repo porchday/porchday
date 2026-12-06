@@ -105,3 +105,13 @@ it('loads the exact completed turn when the daemon returns an unloaded empty ite
  expect(f.call).toHaveBeenCalledWith('thread/items/list',expect.objectContaining({threadId:thread,turnId:'expected',limit:10}));
  expect(f.dispatcher.current?.review).toEqual(review);expect(f.dispatcher.current?.error).toBeUndefined();
 });
+
+it('binds an unconfirmed watcher to the durable review event before starting a turn',async()=>{
+ const reviewId='33333333-3333-4333-8333-333333333333',f=fixture();
+ f.dispatcher.observe(observation(0));await settle();expect(f.connect).not.toHaveBeenCalled();
+ f.dispatcher.observe(observation(20),reviewId,observation(0).at);await settle();
+ expect(f.dispatcher.current).toMatchObject({id:reviewId,reviewRequired:true,phase:'accepted',at:observation(0).at});
+ expect(f.saved.filter(s=>s.phase==='sending').every(s=>s.id===reviewId)).toBe(true);
+ expect(JSON.stringify(f.call.mock.calls)).toContain('porchday-incident:'+reviewId);
+ expect(f.call.mock.calls.filter(c=>c[0]==='turn/start')).toHaveLength(1);
+});

@@ -411,3 +411,5 @@ Unified picker release verified: source `e9f9d36` passed exact-source full CI, i
 ## Readiness issue evidence
 
 December 5 audit: this release adds an explicit fixed-code allowlist to independent monitor observations, without changing web/API/iOS/macOS behavior, thresholds, authorization or response handling. Existing native capabilities remain implemented. Exact-source iOS and macOS automated release gates are required; physical-device/distribution follow-ups retain their existing status. Unknown issue text and protected snapshots are not retained.
+
+The same operator-only audit includes binding an unconfirmed watcher to the confirmed outbox incident ID before dispatch; already started/uncertain turns are not relabeled. No native user behavior changes.

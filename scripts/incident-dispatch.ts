@@ -38,7 +38,10 @@ export class IncidentDispatcher {
   if(!Number.isFinite(Date.parse(observation.at))||observation.checks.some(c=>!checkNames.includes(c.name as typeof checkNames[number])))throw Error('INCIDENT_OBSERVATION_INVALID');
   let item=this.current;
   if(item&&Date.parse(observation.at)<=Date.parse(item.lastAt))return;
-  if(!item||item.closedAt||reviewId&&item.review){
+  // An unconfirmed watcher has not launched work. Bind its first confirmed
+  // event to the durable outbox ID before constructing the responder prompt.
+  // Never relabel a dispatched/uncertain turn or replay its mutation intent.
+  if(!item||item.closedAt||reviewId&&(item.review||item.phase==='watching'&&item.id!==reviewId)){
    if(observation.healthy){if(item?.reviewRequired&&!item.review)void this.flush().catch(()=>{});return;}
    // An unfinished dispatch is retained through recovery; never lose an unknown
    // turn response by replacing its incident with a new one.
