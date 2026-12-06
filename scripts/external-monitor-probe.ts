@@ -62,7 +62,7 @@ export async function probe(config:ProbeConfig,options:{fetch?:typeof fetch;now?
     const {response:r,value:j}=await json(origin+'/api/operations/health',{headers:{Authorization:'Bearer '+config.healthToken}});
     // Copy only explicit protocol codes. Never retain the response, arbitrary
     // issue text, object keys, credentials or private snapshot fields.
-    const allowed=new Set(['session_denial_cleanup_stale','session_denial_pass_stale','session_denial_pass_slow','session_denial_cleanup_invalid','session_denial_cleanup_missing','session_denial_cleanup_unavailable']);
+    const allowed=new Set(['cleanup_stale','media_deletion_backlog','identity_deletion_backlog','account_email_backlog','moderation_review_backlog','recovery_review_backlog','media_backup_missing','media_backup_stale','media_backup_stuck','media_backup_retrying','session_denial_cleanup_stale','session_denial_pass_stale','session_denial_pass_slow','session_denial_cleanup_invalid','session_denial_cleanup_missing','session_denial_cleanup_unavailable']);
     const issues=Array.isArray(j?.issues)?j.issues:[];
     const readinessIssues=[...new Set(issues.filter((v:unknown):v is string=>typeof v==='string'&&allowed.has(v)))].sort();
     return{status:r.status,ok:r.status===200&&j?.status==='ok'&&Array.isArray(j.issues)&&j.issues.length===0,

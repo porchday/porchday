@@ -127,9 +127,9 @@ describe('external synthetic account readiness',()=>{
 });
 
 it('retains bounded readiness issue codes while excluding private response data',async()=>{
- const result=await probe(config,fixture(url=>url.endsWith('/health')?response({status:'unavailable',issues:['session_denial_cleanup_stale','private secret','session_denial_cleanup_stale',{secret:'private snapshot'}],snapshot:{secret:'private snapshot'}},503):undefined));
+ const result=await probe(config,fixture(url=>url.endsWith('/health')?response({status:'unavailable',issues:['cleanup_stale','session_denial_cleanup_stale','private secret','session_denial_cleanup_stale',{secret:'private snapshot'}],snapshot:{secret:'private snapshot'}},503):undefined));
  const check=result.checks.find(c=>c.name==='protected_readiness')!;
- expect(check.ok).toBe(false);expect(check.status).toBe(503);expect(check.readinessIssues).toEqual(['session_denial_cleanup_stale']);expect(check.readinessIssuesUnclassified).toBe(true);
+ expect(check.ok).toBe(false);expect(check.status).toBe(503);expect(check.readinessIssues).toEqual(['cleanup_stale','session_denial_cleanup_stale']);expect(check.readinessIssuesUnclassified).toBe(true);
  expect(JSON.stringify(result)).not.toContain('private');
 });
 it('never treats unknown or malformed readiness issues as healthy',async()=>{
