@@ -1,6 +1,6 @@
 import {beforeEach,describe,expect,it,vi} from 'vitest';
 import {randomUUID} from 'node:crypto';
-import {Hono} from 'hono';
+import {Hono,type Context} from 'hono';
 import type {Env,Variables} from '../src/types';
 const database=vi.hoisted(()=>({query:Object.assign(vi.fn(),{end:vi.fn()})}));
 vi.mock('postgres',()=>({default:()=>database.query}));
@@ -90,6 +90,35 @@ describe('HTTP privacy operations retain one awaited durability lifecycle',()=>{
   const points=writeDataPoint.mock.calls.map(([point])=>point).filter(point=>point.blobs[2]==='journal_phase');
   expect(points.map(point=>point.blobs[5])).toEqual(['read_guard','read_guard_close']);
   expect(JSON.stringify(points)).not.toContain('private database failure');
+ });
+ it('reproduces a database guard stall with five-second rejection and one-second connection teardown',async()=>{
+  vi.useFakeTimers();env.JOURNAL_LATENCY_WRITER_V1='true';
+  const query=deferred<never>(),handler=vi.fn(c=>c.json({ok:true}));
+  database.query.mockImplementation(()=>query.promise);
+  database.query.end.mockImplementation(async()=>{
+   await new Promise(resolve=>setTimeout(resolve,1000));
+   query.reject(Error('synthetic connection closed after guard deadline'));
+  });
+  const app=new Hono<{Bindings:Env;Variables:Variables}>();
+  // Match the production app's unavailable response; default Hono maps thrown errors to 500.
+  const onError=vi.fn((_error:Error,c:Context<{Bindings:Env;Variables:Variables}>)=>c.json({error:{code:'SERVICE_UNAVAILABLE'}},503));
+  app.onError(onError);app.use('*',privacyReadGuard);app.get('/api/auth/get-session',handler);
+  let settled=false;
+  try{
+   const response=app.request('/api/auth/get-session',{},env).then(r=>{settled=true;return r;});
+   await vi.advanceTimersByTimeAsync(4999);
+   expect(database.query.end).not.toHaveBeenCalled();expect(settled).toBe(false);
+   await vi.advanceTimersByTimeAsync(1);
+   expect(database.query.end).toHaveBeenCalledExactlyOnceWith({timeout:1});
+   expect(handler).not.toHaveBeenCalled();expect(settled).toBe(false);
+   await vi.advanceTimersByTimeAsync(999);expect(settled).toBe(false);
+   await vi.advanceTimersByTimeAsync(1);
+   expect((await response).status).toBe(503);expect(handler).not.toHaveBeenCalled();
+   expect(onError.mock.calls[0][0].message).toBe('JOURNAL_IO_DEADLINE');
+   expect(database.query).toHaveBeenCalledTimes(1);
+   await vi.advanceTimersByTimeAsync(30000);
+   expect(database.query).toHaveBeenCalledTimes(1);expect(handler).not.toHaveBeenCalled();
+  }finally{vi.useRealTimers();}
  });
  function execution(){
   return {pending:[] as Promise<unknown>[],waitUntil(p:Promise<unknown>){this.pending.push(p);},passThroughOnException(){},props:{}};
