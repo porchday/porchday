@@ -1,5 +1,6 @@
 import {createAgentInbox} from './incident-inbox.ts';
 import {reviewNotifications} from './incident-review.ts';
+import {createHistoricalReviewCollector} from './incident-review-history.ts';
 import {sessionReconciliation} from './external-monitor-reconciliation';
 import {randomUUID} from 'node:crypto';
 import {resolve} from 'node:path';
@@ -27,6 +28,7 @@ async function main(){
  let incidentDispatcher:ReturnType<typeof createIncidentDispatcher>|undefined;
  if(config.incidentDispatch)try{incidentDispatcher=createIncidentDispatcher(config.incidentDispatch,resolve(stateDirectory,'incidents'),incidentNotice);}
  catch{incidentNotice('incident_dispatch_needs_attention','configuration');}
+ const historicalReviews=config.incidentDispatch?createHistoricalReviewCollector(resolve(stateDirectory,'incidents'),config.incidentDispatch.codexPath,incidentNotice):undefined;
  const inbox=createAgentInbox(config,stateDirectory,config.incidentDispatch?.codexPath);
  const stagingDirectory=resolve(stateDirectory,'inboxes','staging');
  if(config.stagingInboxHealthToken){if(config.stagingInboxHealthToken.length<32)throw Error('MONITOR_STAGING_INBOX_CONFIGURATION');privateDirectory(resolve(stateDirectory,'inboxes'));privateDirectory(stagingDirectory);}
@@ -34,6 +36,7 @@ async function main(){
  const drainer=createRelayDrainer({issue:config.issue,read:()=>state,write:next=>{persistState(stateDirectory,next);state=next;},stopping:()=>stopping,
   notify:(event,kind)=>console.log(JSON.stringify({at:new Date().toISOString(),event,...(kind?{kind}:{})}))});
  const reviewAndDrain=()=>{
+  void historicalReviews?.poll().catch(()=>incidentNotice('incident_review_collection_failed','history'));
   const next=reviewNotifications(state,id=>JSON.parse(privateFile(resolve(stateDirectory,'incidents',id+'.json'))),Date.now());
   if(JSON.stringify(next)!==JSON.stringify(state)){state=next;save();}
   return drainer.flush();
