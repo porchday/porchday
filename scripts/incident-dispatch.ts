@@ -136,7 +136,7 @@ export class IncidentDispatcher {
   item.lastEscalation=new Date().toISOString();this.deps.save(item);this.deps.notify('incident_dispatch_needs_attention',item.id);
  }
 }
-async function completedReview(item:Incident,turn:any,rpc:Rpc):Promise<IncidentReview>{
+export async function completedReview(item:Incident,turn:any,rpc:Rpc):Promise<IncidentReview>{
  if(turn?.id!==item.turnId||turn?.status!=='completed')throw Error('INCIDENT_REVIEW_NOT_COMPLETE');
  let messages=turn.items?.filter((i:any)=>i.type==='agentMessage'&&typeof i.text==='string');
  if(turn.itemsView==='notLoaded'||!messages?.length){const page=await rpc.call('thread/items/list',{threadId:item.threadId,turnId:item.turnId,limit:10,sortDirection:'desc',deferOutput:{commandExecution:true,mcpToolCall:true}});messages=page.data?.filter((e:any)=>e.turnId===item.turnId&&e.item?.type==='agentMessage').map((e:any)=>e.item).reverse();}
