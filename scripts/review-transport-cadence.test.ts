@@ -21,3 +21,18 @@ it('retains status-path co-failures and rejects duplicate evidence',()=>{
  expect(transportCadence(r,iso(0),iso(400)).episodesWithStatusFailure).toBe(1);
  expect(()=>transportCadence([...r,r[0]],iso(0),iso(400))).toThrow('DUPLICATE');
 });
+
+it('separates fast TCP/stalled TLS from TCP consuming the shared connection budget',()=>{
+ const r=rows([20,200]);
+ r[0].checks[0].connection!.attempts=[{family:4,tcpMs:9,error:'UND_ERR_CONNECT_TIMEOUT'},{family:4,tcpMs:14,error:'UND_ERR_CONNECT_TIMEOUT'}];
+ r[1].checks=[{name:'monitor_freshness',ok:false,connection:{phase:'tls',attempts:[{family:4,tcpMs:1959,error:'UND_ERR_CONNECT_TIMEOUT'},{family:4,tcpMs:1975,error:'UND_ERR_CONNECT_TIMEOUT'}]}}];
+ expect(transportCadence(r,iso(0),iso(400)).connectionTiming).toMatchObject({timeoutAttempts:4,tcpByQuarterBudget:2,tcpAtLeastThreeQuarterBudget:2,checksWithLateTcp:1,journeysWithLateTcp:1,statusChecksWithLateTcp:1});
+ // The same measurements mean something different under a different source budget.
+ expect(transportCadence(r,iso(0),iso(400),8000).connectionTiming.tcpAtLeastThreeQuarterBudget).toBe(0);
+});
+it('does not invent TCP timing for aborted, invalid, missing or skipped attempts',()=>{
+ const r=rows([20]);r[0].checks[0].connection!.attempts=[{family:4,error:'UND_ERR_CONNECT_TIMEOUT'},{family:4,tcpMs:-1,error:'UND_ERR_CONNECT_TIMEOUT'},{family:4,tcpMs:NaN,error:'UND_ERR_CONNECT_TIMEOUT'},{family:4,tcpMs:1900},{family:4,tcpMs:1000,error:'UND_ERR_CONNECT_TIMEOUT'}];
+ r[0].checks.push({name:'logout',ok:false,failure:'dependency',connection:{phase:'tls',attempts:[{family:4,tcpMs:2000,error:'UND_ERR_CONNECT_TIMEOUT'}]}});
+ expect(transportCadence(r,iso(0),iso(400)).connectionTiming).toMatchObject({timeoutAttempts:4,tcpTimingMissing:3,otherOrUnfinishedAttempts:1,tcpBetweenQuarterAndThreeQuarterBudget:1,journeysWithLateTcp:0});
+ expect(()=>transportCadence(r,iso(0),iso(400),0)).toThrow('INVALID_CONNECT_TIMEOUT');
+});
