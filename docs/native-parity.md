@@ -417,3 +417,7 @@ The same operator-only audit includes binding an unconfirmed watcher to the conf
 ## Historical incident review collection — December 17
 
 Operator-only audit: the Mac monitor now reads completed, acknowledged historical investigation turns independently of its current watcher. It never starts/resumes a turn, changes app/API behavior, or alters native privacy, logout or revocation. Shared iOS/macOS capabilities and physical-device/distribution follow-ups retain their existing status. Exact-source full CI, iOS simulator and macOS checks remain required before installing the forward monitor release.
+
+## Monitor scheduling diagnostics — December 23
+
+Operator-only audit: adds bounded numeric monotonic-duration, wall-clock-difference and event-loop timer-delay observations to the independent Mac probe. No web/API/iOS/macOS user behavior, transport timeout, retry, alert decision, privacy, logout or revocation change. The timer is request-local and cleared on success/failure. Existing shared native implementations and physical-device/distribution follow-ups retain their status. Exact-source full CI, iOS simulator and macOS gates remain required before installing this forward monitor release.
