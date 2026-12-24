@@ -24,6 +24,8 @@ describe('external synthetic account readiness',()=>{
  it('checks both origins, identity, private reads, logout and revocation without retaining credentials',async()=>{
   const f=fixture(),result=await probe(config,f);
   expect(result.healthy).toBe(true);expect(result.checks).toHaveLength(9);
+  expect(result.scheduling).toMatchObject({sampleIntervalMs:100});
+  expect(Object.values(result.scheduling!).every(Number.isFinite)).toBe(true);
   expect(f.calls.filter(c=>c.url.endsWith('/sign-out'))).toHaveLength(1);
   expect(f.calls.every(c=>c.init.redirect==='manual')).toBe(true);
   const serialized=JSON.stringify(result);

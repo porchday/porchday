@@ -1,9 +1,10 @@
+import {probeScheduling,type ProbeScheduling} from './probe-scheduling.ts';
 import {monitorFetch,type ConnectionEvidence} from './external-monitor-transport.ts';
 import {AsyncLocalStorage} from 'node:async_hooks';
 /** External account-readiness probe. Only fixed checks/statuses leave this module. */
 export type ProbeConfig={environment:'staging'|'production';healthToken:string;synthetic:{id:string;email:string;password:string}};
 export type Check={name:string;readinessIssues?:string[];readinessIssuesUnclassified?:boolean;connection?:ConnectionEvidence;ok:boolean;status?:number;durationMs?:number;traceId?:string;spanId?:string;phase?:'headers'|'body'|'complete';headersMs?:number;bodyMs?:number;remainingBudgetMs?:number;startedOffsetMs?:number;transportCode?:string;failure?:'deadline'|'transport_or_response'|'dependency'};
-export type Observation={v:1;at:string;environment:'staging'|'production';healthy:boolean;checks:Check[];durationMs:number;scope:'login_authorized_reads_logout_and_readiness';timing?:{version:2;journeyBudgetMs:number;legacyTenSecondJourneyExceeded:boolean}};
+export type Observation={scheduling?:ProbeScheduling;v:1;at:string;environment:'staging'|'production';healthy:boolean;checks:Check[];durationMs:number;scope:'login_authorized_reads_logout_and_readiness';timing?:{version:2;journeyBudgetMs:number;legacyTenSecondJourneyExceeded:boolean}};
 // Availability is evaluated per operation; the journey cap prevents overlapping work.
 export const PROBE_REQUEST_TIMEOUT_MS=10000;
 export const PROBE_REVOCATION_TIMEOUT_MS=5000;
@@ -56,6 +57,7 @@ export async function probe(config:ProbeConfig,options:{fetch?:typeof fetch;now?
   finally{clearTimeout(deadline);}
  };
  let cookie:string|undefined,sessionEvidenceId:string|undefined,evidenceFailed=false;
+ const scheduling=probeScheduling();
  try{
   await Promise.all([
    safe('protected_readiness',async()=>{
@@ -94,10 +96,10 @@ export async function probe(config:ProbeConfig,options:{fetch?:typeof fetch;now?
     await safe('revocation',async()=>{const {response:r}=await json(origin+'/api/v1/me?bootstrap=1',{headers:{Cookie:cookie!}});if(r.status===401&&sessionEvidenceId)options.sessionEvidence?.rejected(sessionEvidenceId);return{status:r.status,ok:r.status===401};});
    })(),
   ]);
- }finally{clearTimeout(timer);cookie=undefined;}
+ }finally{clearTimeout(timer);scheduling.finish();cookie=undefined;}
  if(evidenceFailed)throw Error('MONITOR_SESSION_EVIDENCE_FAILED');
  checks.sort((a,b)=>a.name.localeCompare(b.name));
  const durationMs=Math.max(0,Math.round(now()-started));
  return{v:1,at:new Date(started).toISOString(),environment:config.environment,healthy:checks.every(check=>check.ok),checks,
-  durationMs,timing:{version:2,journeyBudgetMs,legacyTenSecondJourneyExceeded:durationMs>10000},scope:'login_authorized_reads_logout_and_readiness'};
+  durationMs,scheduling:scheduling.finish(),timing:{version:2,journeyBudgetMs,legacyTenSecondJourneyExceeded:durationMs>10000},scope:'login_authorized_reads_logout_and_readiness'};
 }

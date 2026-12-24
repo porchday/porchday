@@ -203,3 +203,7 @@ For retained synthetic-session outcomes, run `node scripts/review-session-reconc
 The offline transport diagnostic also separates connector timeouts by how much of the combined TCP/TLS budget TCP already consumed:
 `node scripts/review-transport-cadence.ts <private-observations.jsonl> <start-ISO> <end-ISO> <connect-timeout-ms>`.
 Verify the budget against the installed source (currently 2000 ms). A final `tls` phase does not mean TLS had the full budget: late TCP completion can leave almost none. The quarter-budget bands are investigative categories, not alert thresholds. Unknown or aborted attempts remain separate. This report does not identify packet loss, scheduling delays, VPN involvement or a provider cause, and does not change monitoring or SLO history.
+
+### Monotonic scheduling diagnostics
+
+New probe observations include optional `scheduling` fields: monotonic duration, wall-clock elapsed-time difference, largest timer-callback delay and timer sample count. A request-local 100ms sampler measures scheduling gaps without changing request budgets or alert decisions; it is stopped in the probe's finally block. Historical observations without these fields remain valid. A delayed callback is evidence of process scheduling delay, not proof of CPU, sleep or network cause. Low delay does not rule out network failures. No credentials, peer addresses or packet payloads are collected.
