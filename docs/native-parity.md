@@ -421,3 +421,5 @@ Operator-only audit: the Mac monitor now reads completed, acknowledged historica
 ## Monitor scheduling diagnostics — December 23
 
 Operator-only audit: adds bounded numeric monotonic-duration, wall-clock-difference and event-loop timer-delay observations to the independent Mac probe. No web/API/iOS/macOS user behavior, transport timeout, retry, alert decision, privacy, logout or revocation change. The timer is request-local and cleared on success/failure. Existing shared native implementations and physical-device/distribution follow-ups retain their status. Exact-source full CI, iOS simulator and macOS gates remain required before installing this forward monitor release.
+
+Monitor scheduling release verified: source `77a85d9` passed exact-source full CI, iOS simulator/tests/launch (attempt 2 after runner capacity failure), macOS, hosted readiness and nine production monitor journeys. [Release evidence](evidence/health-review-2026-12-23.md). This changes operator diagnostics only; signed native distribution and physical-device follow-ups are unchanged.
