@@ -28,12 +28,18 @@ export function reviewNotifications(state:AlertState,read:(id:string)=>ReviewRec
    silent.add(id);continue;
   }
   if(review&&['notify','blocked'].includes(review.decision)){
-   owners.add(id);pending.push({...event,reviewPending:false,review:{kind:'reviewed',summary:review.summary}});continue;
+   const closedAt=Date.parse(incident?.closedAt??'');
+   const recoveredBeforeReview=incident?.id===id&&Number.isFinite(closedAt)&&closedAt<=now;
+   owners.add(id);if(recoveredBeforeReview)silent.add(id);
+   pending.push({...event,reviewPending:false,review:{kind:'reviewed',summary:review.summary,...(recoveredBeforeReview?{recoveredBeforeReview:true}:{})}});continue;
   }
   if(now-Date.parse(event.at)>=REVIEW_DEADLINE_MS){
    owners.add(id);if(incident?.closedAt)silent.add(id);pending.push({...event,reviewPending:false,review:{kind:'fallback',summary:incident?.review?.decision==='resolved'?'The responder reported a fix, but stable recovery has not been verified.':'Automated investigation has not produced a verified disposition within 15 minutes. Inspect the incident responder; application downtime is not established by this timeout.'}});continue;
   }
   pending.push(event);
  }
- return {...state,pending,ownerIncidents:[...owners].slice(-128),silentIncidents:[...silent].slice(-128)};
+ // A recovery may appear earlier in a restored outbox. Only remove held
+ // recoveries now covered by the reviewed notice; admitted legacy events stay.
+ const deliverable=pending.filter(e=>!(e.kind==='recovery'&&e.reviewPending&&silent.has(e.incidentId??e.id)));
+ return {...state,pending:deliverable,ownerIncidents:[...owners].slice(-128),silentIncidents:[...silent].slice(-128)};
 }

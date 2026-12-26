@@ -130,3 +130,7 @@ acknowledged archived incident after read-only identity/status verification.
 Never replace an active or uncertain dispatch to make rollout easier.
 
 [November 12 production release evidence](evidence/incident-notification-noise-2026-11-12.md) records exact-source checks, installed bundle, preserved state, healthy post-install probes, reversible duplicate-thread cleanup and remaining scheduler/latency limitations.
+
+### Recovered incident notice coalescing
+
+When a valid notify/blocked review arrives after the same incident's durable closure, send one reviewed notice explicitly stating that checks recovered and follow-up remains. Suppress only its still-held recovery event, including across restart or reversed outbox order. Keep the complete review summary and all raw observations. A notice admitted while the incident is active still receives its subsequent recovery; immediate security messages, legacy admitted events and overdue/invalid-review fallbacks retain their behavior. Invalid or future closure timestamps cannot authorize coalescing.
