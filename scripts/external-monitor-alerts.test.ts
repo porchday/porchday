@@ -69,3 +69,12 @@ it('preserves legacy pending event rendering and rejects private skipped-check c
  expect(alertBody(legacy,'operator-mac')).not.toContain('Not attempted');
  expect(()=>alertBody({...legacy,notAttemptedChecks:['private details']},'operator-mac')).toThrow();
 });
+
+it('renders an already-recovered reviewed incident without truncating the investigation',()=>{
+ const summary='x'.repeat(1200);
+ const event={id:'reviewed-recovery',kind:'outage' as const,at:'2026-12-24T02:02:25Z',failedChecks:['protected_readiness'],review:{kind:'reviewed' as const,summary,recoveredBeforeReview:true}};
+ const body=alertBody(JSON.parse(JSON.stringify(event)),'operator-mac');
+ expect(body).toContain('Reviewed Porchday incident recovered; follow-up is needed.');
+ expect(body).toContain('Checks had already recovered before this review.');expect(body).toContain(summary);
+ expect(()=>alertBody({...event,review:{...event.review,recoveredBeforeReview:'yes' as unknown as boolean}},'operator-mac')).toThrow('INVALID_MONITOR_EVENT');
+});
