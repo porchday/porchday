@@ -70,6 +70,9 @@ for(const engine of [chromium,webkit])it(`${engine.name()} switches between desk
  const browser=await engine.launch();try{const page=await browser.newPage({viewport:{width:1168,height:878}});await fixture(page);await page.getByRole('button',{name:'Open first photo'}).click();await page.locator('.photo-viewer-stage img[alt="Caption one"]').waitFor();expect(await page.getByText('Scroll to browse photos').count()).toBe(0);
  await page.getByRole('button',{name:'Next photo',exact:true}).click();await expect.poll(()=>page.locator('.vertical-gallery-scroll').evaluate(e=>e.scrollLeft)).toBeGreaterThan(1100);
  await page.getByRole('button',{name:'Previous photo',exact:true}).click();await expect.poll(()=>page.locator('.vertical-gallery-scroll').evaluate(e=>e.scrollLeft)).toBe(0);
+ await page.setViewportSize({width:953,height:878});await expect.poll(()=>page.getByRole('navigation',{name:'Photo navigation'}).count()).toBe(0);
+ await page.locator('[data-gallery-photo="two"]').evaluate(e=>e.scrollIntoView({block:'start'}));await expect.poll(()=>page.locator('.vertical-gallery-scroll').evaluate(e=>e.scrollTop)).toBeGreaterThan(100);
+ await page.locator('[data-gallery-photo="one"]').evaluate(e=>e.scrollIntoView({block:'start'}));
  await page.setViewportSize({width:390,height:844});await expect.poll(()=>page.getByRole('navigation',{name:'Photo navigation'}).count()).toBe(0);
  await expect.poll(()=>page.locator('.photo-viewer-stage img[alt="Caption one"]').evaluate(e=>Math.abs(e.getBoundingClientRect().width-390))).toBeLessThan(1);
  }finally{await browser.close();}
