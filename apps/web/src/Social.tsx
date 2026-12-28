@@ -1,3 +1,4 @@
+import {PostConversation} from "./PostConversation";
 import {PostPhotoMosaic} from "./PostPhotoMosaic";
 import {PhotoGallery,usePhotoGallery} from './PhotoGallery';
 import {CachedEncryptedPhoto} from "./CachedEncryptedPhoto";
@@ -890,6 +891,7 @@ export function PostCard({
       loadDetails(false).catch(() => {});
     }
   }, [detailScope, cardNear, expanded]);
+  useEffect(()=>{const changed=(event:Event)=>{const detail=(event as CustomEvent).detail;if(detail?.kind==="post"&&detail.id===row.id)void loadDetails().catch(()=>{});};window.addEventListener("porchday:conversation-changed",changed);return()=>window.removeEventListener("porchday:conversation-changed",changed);},[detailScope]);
   const expiry = row.effective_expires_at || row.expires_at;
   useEffect(() => {
     const element = readableRef.current;
@@ -1099,7 +1101,7 @@ export function PostCard({
           <Tags value={content.tags}/>
           {row.on_behalf_of && <p className="muted">Posted on behalf of {validTags(content.tags).find(t=>t.kind==="child"&&t.id===row.on_behalf_of)?.label||"a child"} by @{row.author_handle||"the author"}.</p>}
           {content.media && (
-            <PhotoGallery inherit sources={[{id:row.id,photos:async()=>content.media!.map(media=>({media}))}]}>
+            <PhotoGallery inherit sources={[{id:row.id,discussion:()=> <PostConversation postId={row.id}/>,photos:async()=>content.media!.map(media=>({media}))}]}>
               {content.media.length>1&&content.media.every(media=>!isVideo(media.mime))
                 ? <PostPhotoMosaic media={content.media}/>
                 : <div className={`post-photos photos-${Math.min(content.media.length, 3)}`}>

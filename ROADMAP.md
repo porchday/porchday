@@ -1,6 +1,6 @@
 # Porchday roadmap
 
-**In progress December 28:** [#260](https://github.com/porchday/porchday/issues/260), P2: bounded adaptive mosaics for photo-only multi-photo posts, with five previews and +N overflow into the original-photo viewer, responsive full-image sizing, a stable bottom edge and two-line captions with expandable detail. Single media and mixed video posts preserve their current layout. Follows #257/#258; release acceptance pending.
+**In progress December 28:** [#260](https://github.com/porchday/porchday/issues/260), P2: bounded adaptive mosaics for photo-only multi-photo posts, with five previews and +N overflow into the original-photo viewer, responsive full-image sizing, two-line inline-expandable captions, vertical browsing and in-viewer reactions/comments linked to the existing conversation. Single media and mixed video posts preserve their current layout. Follows #257/#258; release acceptance pending.
 
 **In progress December 28:** [#258](https://github.com/porchday/porchday/issues/258), P3: move standalone photo/video management actions into the card header overflow menu, matching posts; remove residual photo-grid rounding ([#257](https://github.com/porchday/porchday/issues/257)). Release preparation in progress; deployment and owner visual acceptance pending.
 

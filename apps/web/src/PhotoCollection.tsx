@@ -1,3 +1,4 @@
+import {PhotoGallery} from "./PhotoGallery";
 import {canonicalJson} from "@porchday/crypto";
 import {PhotoInteractions} from "./PhotoInteractions";
 import {updatePhoto} from "./photo-update";
@@ -62,7 +63,7 @@ export function PhotoCard({photo,onChanged,album,header}:{photo:PhotoRow;onChang
         </div>}
       </div>}
     </header>}<Alert>{error||action.error}</Alert><Alert success>{action.notice}</Alert>
-    {content?<EncryptedPhoto media={content.media![0]} photoProof={content.photoProof as PhotoProof}/>:!error&&<Loading/>}
+    {content?<PhotoGallery inherit sources={[{id:photo.id,parentId:photo.id,discussion:()=> <PhotoInteractions photo={photo} notifyChanges/>,photos:async()=>[{media:content.media![0],photoProof:content.photoProof as PhotoProof}]}]}><EncryptedPhoto media={content.media![0]} photoProof={content.photoProof as PhotoProof}/></PhotoGallery>:!error&&<Loading/>}
     {!header&&!canManage&&<p><time dateTime={photo.photo_date}>{photo.photo_date}</time></p>}
     {content&&<PhotoInteractions photo={photo}/>}
     {adding&&<Modal returnFocusRef={optionsButton} title="Add photo to an album" onClose={()=>setAdding(false)}><div className="form-stack"><Alert>{action.error}</Alert><label>Album<select aria-label="Album" value={destination} disabled={action.busy} onChange={e=>setDestination(e.target.value)}><option value="">Choose an album</option>{choices.map(choice=><option key={choice.id} value={choice.id}>{choice.name}</option>)}</select></label>{!action.busy&&!choices.length&&<p>No other writable albums are available. Create one in Albums first.</p>}<p>Everyone in the selected album will be able to see this photo. Its original audience and other albums keep their access. Future album members may receive album history.</p><Button variant="primary" disabled={!destination} busy={action.busy} onClick={()=>action.runSave(async()=>{await addPhotoToAlbum(vault,photo.id,destination);setAdding(false);onChanged();},"Photo added to album.")}>Add photo to album</Button></div></Modal>}
