@@ -1,3 +1,4 @@
+import {PostPhotoMosaic} from "./PostPhotoMosaic";
 import {PhotoGallery,usePhotoGallery} from './PhotoGallery';
 import {CachedEncryptedPhoto} from "./CachedEncryptedPhoto";
 import {causeOf} from './causal-links';
@@ -1098,13 +1099,13 @@ export function PostCard({
           <Tags value={content.tags}/>
           {row.on_behalf_of && <p className="muted">Posted on behalf of {validTags(content.tags).find(t=>t.kind==="child"&&t.id===row.on_behalf_of)?.label||"a child"} by @{row.author_handle||"the author"}.</p>}
           {content.media && (
-            <PhotoGallery inherit sources={[{id:row.id,photos:async()=>content.media!.map(media=>({media}))}]}><div
-              className={`post-photos photos-${Math.min(content.media.length, 3)}`}
-            >
-              {content.media.map((media) => (
-                <EncryptedPhoto key={media.id} media={media} />
-              ))}
-            </div></PhotoGallery>
+            <PhotoGallery inherit sources={[{id:row.id,photos:async()=>content.media!.map(media=>({media}))}]}>
+              {content.media.length>1&&content.media.every(media=>!isVideo(media.mime))
+                ? <PostPhotoMosaic media={content.media}/>
+                : <div className={`post-photos photos-${Math.min(content.media.length, 3)}`}>
+                    {content.media.map(media=><EncryptedPhoto key={media.id} media={media}/>)}
+                  </div>}
+            </PhotoGallery>
           )}
         </>
       )}

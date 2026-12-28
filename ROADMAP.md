@@ -1,5 +1,7 @@
 # Porchday roadmap
 
+**In progress December 28:** [#260](https://github.com/porchday/porchday/issues/260), P2: bounded adaptive mosaics for photo-only multi-photo posts, with five previews and +N overflow into the original-photo viewer. Single media and mixed video posts preserve their current layout. Follows #257/#258; release acceptance pending.
+
 **In progress December 28:** [#258](https://github.com/porchday/porchday/issues/258), P3: move standalone photo/video management actions into the card header overflow menu, matching posts; remove residual photo-grid rounding ([#257](https://github.com/porchday/porchday/issues/257)). Release preparation in progress; deployment and owner visual acceptance pending.
 
 **Reviewed December 27:** [#8](https://github.com/porchday/porchday/issues/8) / [#55](https://github.com/porchday/porchday/issues/55): failures increased to 22 journeys / 80 actual checks, all before HTTP; no new notices or missing confirmed dispositions. Fixed the offline report omitting TCP-only failures; replay now accounts for all 80, and 36 regressions plus focused typecheck pass. Host logs do not establish the network cause; exact burst timestamps identify the missing router/WAN evidence. Full-interval traces retain four storage-read cleanup retries and one pending checkpoint write deadline. Backup scheduling still has a seven-hour gap. No runtime deployment or relaxed threshold. [Evidence](docs/evidence/health-review-2026-12-27.md).

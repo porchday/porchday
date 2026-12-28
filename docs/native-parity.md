@@ -433,3 +433,7 @@ Recovered-notice release verified: source `f7f76a0` passed exact-source full CI,
 ## Media card actions and square photo grids — December 28
 
 The default iOS and macOS WKWebView shells share the photo/video card header overflow menu and square post photo-grid wrapper with the web UI (#257/#258). Existing owner, active-member and album-admin permissions, confirmation dialogs, reactions and comments are preserved. Menu dismissal and dialog focus restoration use the shared React implementation. No native bridge or new signed binary is needed. Exact-source native CI remains a release gate; physical-device visual acceptance is pending.
+
+## Bounded post photo mosaics — December 28
+
+The default iOS and macOS shells use the same adaptive multi-photo preview as web. Photo-only posts show at most five cropped preview tiles in a bounded mosaic; the existing viewer retains original dimensions, full captions and every photo in order. Keyboard activation, swipe/arrow navigation, gallery access invalidation and focus restoration remain shared. Single-media and mixed-video posts retain their existing playable presentation. The media preview is capped, not text/comments. No bridge or signed binary change is required; exact-source native CI gates release, and physical-device visual acceptance remains pending under #260.
