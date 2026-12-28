@@ -2441,3 +2441,6 @@ body
   font-weight: 700;
   pointer-events: none;
 }
+
+.comment-main > .comment-bubble { border: 0; background: transparent; }
+.comment-input > textarea { border: 0; background: transparent; }

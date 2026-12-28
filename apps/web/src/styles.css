@@ -5013,9 +5013,9 @@ button.trace-row:focus-visible {
 .gallery-photo-discussion:empty, .gallery-photo-discussion:has(> section:empty) { display: none; }
 .gallery-post-summary .post-actions, .gallery-photo-discussion .post-actions { margin: 0; border: 0; padding: 4px 0; }
 @media (min-width: 768px) {
- .vertical-gallery-scroll > article { display: flex; flex-direction: column; }
- .vertical-gallery-scroll .gallery-image { flex: 1; min-height: 0; height: auto; }
- .gallery-photo-discussion { flex: 0 0 auto; max-height: 35dvh; overflow-y: auto; }
+ .vertical-gallery-scroll > article { display: block; overflow-y: auto; overscroll-behavior-y: contain; }
+ .vertical-gallery-scroll .gallery-image { height: calc(100% - 60px); min-height: 160px; }
+ .gallery-photo-discussion { max-height: none; overflow: visible; }
 }
 
 @media (max-width: 767px) {
@@ -5030,3 +5030,14 @@ button.trace-row:focus-visible {
 .photo-comment-footer { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 16px; }
 .photo-comment-footer > .button { width: auto; margin-left: auto; flex: 0 0 auto; }
 .photo-conversation .comment-tools > .text-button { font-size: .85rem; min-height: 32px; }
+
+/* Keep comment text and its actions within one shared boundary. */
+.comment-main { border: 1px solid var(--line, #dce5cf); background: var(--paper, #fff); }
+.comment-main > .comment-bubble { border: 0; background: transparent; }
+.comment-main > .comment-tools { padding: 0 9px 8px; }
+.comment-main > form, .comment-main > .alert { margin: 9px; }
+.comment-input { flex: 1; min-width: 0; display: grid; border: 1px solid var(--line, #abbcd0); background: var(--paper, #fff); }
+.comment-input:focus-within { outline: 2px solid var(--pine, #23354a); outline-offset: 1px; }
+.comment-input > textarea { display: block; box-sizing: border-box; width: 100%; min-width: 0; min-height: 76px; padding: 10px; border: 0; border-radius: 0; background: transparent; color: inherit; font: inherit; resize: vertical; box-shadow: none; outline: none; }
+.comment-input-actions { display: flex; justify-content: flex-end; padding: 4px 8px 8px; }
+.comment-input-actions > .button { width: auto; min-height: 36px; margin: 0; }

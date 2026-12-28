@@ -213,7 +213,7 @@ suite("Encrypted independent photo API",()=>{
     const comment=await interaction("comment",{text:"Only on the first photo"});
     expect((await call(reader.id,path,"POST",{envelope:comment})).status).toBe(201);
     expect((await call(reader.id,path,"POST",{envelope:comment})).status).toBe(201);
-    expect((await call(reader.id,`/media/${b.media_id}/interactions`,"POST",{envelope:comment})).status).toBe(400);
+    expect((await call(reader.id,`/media/${b.media_id}/interactions`,"POST",{envelope:comment})).status).toBe(404);
     const rows=(await call(owner.id,path)).data.items;expect(rows).toHaveLength(1);
     expect(await decryptObject({envelope:rows[0].envelope,privateKey:owner.key,authorPublicKey:reader.keys.publicKey,expectedContext:comment.context})).toEqual({text:"Only on the first photo"});
     expect((await call(owner.id,`/media/${b.media_id}/interactions`)).data.items).toHaveLength(0);
@@ -236,6 +236,60 @@ suite("Encrypted independent photo API",()=>{
     expect(await db`select id from app.photo_interactions where media_id=${a.media_id}`).toHaveLength(0);
   });
 
+  for(const attachment of [false,true])it(`supports threaded replies, comment reactions and versioned edits on ${attachment?'attachments':'independent photos'}`,async()=>{
+    const owner=await person(),reader=await person(),outsider=await person();await connect(owner,reader);
+    let root:string,postId:string|undefined;
+    if(attachment){postId=randomUUID();const media=await uploadGrant(owner,postId,"connections"),post=await seal(owner,{media:[{id:media.media_id,mime:"image/jpeg"}]},1,{id:postId,kind:"post",audience:"connections"});expect((await call(owner.id,"/posts","POST",{envelope:post,media_ids:[media.media_id]})).status).toBe(201);root=media.media_id;}else root=(await publish(owner,"connections")).id;
+    const path=`/${attachment?'media':'photos'}/${root}/interactions`,audience=attachment?'connections':'photo';
+    async function make(parentId:string,kind:"comment"|"reaction",payload:unknown,who=reader,old?:any){const snapshot=(await call(who.id,attachment?"/audiences?post_id="+postId:path+"/audience")).data;return encryptObject({payload,signingKey:who.key,context:{id:randomUUID(),kind,authorId:who.id,authorDeviceId:who.deviceId,audience,parentId,groupId:null,createdAt:new Date().toISOString(),expiresAt:null,revision:1,...old,epoch:snapshot.epoch},recipients:snapshot.devices.map((d:any)=>({memberId:d.member_id,deviceId:d.id,publicKey:d.public_key}))});}
+    const parent=await make(root,"comment",{text:"Parent"}),reply=await make(parent.context.id,"comment",{text:"Reply"},owner);
+    expect((await call(reader.id,path,"POST",{envelope:parent})).status).toBe(201);
+    expect((await call(owner.id,path,"POST",{envelope:reply})).status).toBe(201);
+    const nested=await make(reply.context.id,"comment",{text:"Nested reply"});expect((await call(reader.id,path,"POST",{envelope:nested})).status).toBe(201);
+    const rootReaction=await make(root,"reaction",{emoji:"like"}),childReaction=await make(parent.context.id,"reaction",{emoji:"love"});
+    for(const envelope of [rootReaction,childReaction])expect((await call(reader.id,path,"POST",{envelope})).status).toBe(201);
+    const replacement=await make(parent.context.id,"reaction",{emoji:"care"});expect((await call(reader.id,path,"POST",{envelope:replacement})).status).toBe(201);
+    expect((await call(reader.id,path,"POST",{envelope:childReaction})).status).toBe(409);
+    const read=await call(reader.id,path);expect(read.data.own_reaction.id).toBe(rootReaction.context.id);expect(read.data.items.filter((r:any)=>r.kind==='reaction')).toHaveLength(2);
+    expect(read.data.items.find((r:any)=>r.id===nested.context.id).parent_id).toBe(reply.context.id);
+    const another=(await publish(owner,"connections")).id,foreign=await seal(reader,{text:"Foreign"},1,{id:randomUUID(),kind:"comment",audience:"photo",parentId:another});
+    expect((await call(reader.id,`/photos/${another}/interactions`,"POST",{envelope:foreign})).status).toBe(201);
+    expect((await call(reader.id,path,"POST",{envelope:await make(foreign.context.id,"comment",{text:"Wrong thread"})})).status).toBe(404);
+    expect((await call(reader.id,path,"POST",{envelope:await make(rootReaction.context.id,"comment",{text:"Reaction is not a comment"})})).status).toBe(404);
+    const edited=await make(root,"comment",{text:"Edited parent"},reader,{...parent.context,revision:2});
+    const lifecycle=await signStatement({purpose:'porchday-lifecycle',id:parent.context.id,revision:2,expiresAt:null},reader.key),edit={envelope:edited,lifecycle,expected_revision:1};
+    expect((await call(owner.id,path+'/'+parent.context.id,"PUT",edit)).status).toBe(404);
+    expect((await call(reader.id,path+'/'+parent.context.id,"PUT",{...edit,lifecycle:{}})).status).toBe(403);
+    const job=randomUUID();await db`insert into app.data_transfer_jobs(id,member_id,kind,state) values(${job},${reader.id},'export','complete')`;
+    expect((await call(reader.id,path+'/'+parent.context.id,"PUT",edit)).status).toBe(200);
+    expect((await call(reader.id,path+'/'+parent.context.id,"PUT",edit)).status).toBe(200);
+    const stale=await make(root,"comment",{text:"Stale edit"},reader,{...parent.context,revision:2});expect((await call(reader.id,path+'/'+parent.context.id,"PUT",{...edit,envelope:stale})).status).toBe(409);
+    expect((await db`select state from app.data_transfer_jobs where id=${job}`)[0].state).toBe('invalidated');
+    const saved=(await call(owner.id,path)).data.items.find((r:any)=>r.id===parent.context.id);expect(saved.revision).toBe(2);expect(saved.edited_at).toBeTruthy();
+    expect(await decryptObject({envelope:saved.envelope,privateKey:owner.key,authorPublicKey:reader.keys.publicKey,expectedContext:edited.context})).toEqual({text:"Edited parent"});
+    expect((await call(outsider.id,path)).status).toBe(404);
+    expect((await call(reader.id,path,"POST",{envelope:parent})).status).toBe(409);
+    expect(await db`select id from app.safety_journal where decision->>'kind'='photo_interactions' and decision->>'action'='revision' and decision->>'id'=${parent.context.id}`).toHaveLength(1);
+    expect((await call(reader.id,path+'/'+parent.context.id,"DELETE")).status).toBe(200);
+    const remaining=(await call(reader.id,path)).data.items;expect(remaining.map((r:any)=>r.id)).toEqual([rootReaction.context.id]);
+    for(const envelope of [parent,reply,nested,replacement])expect(await db`select object_id from app.deletion_ledger where kind='photo_interactions' and object_id=${envelope.context.id}`).toHaveLength(1);
+    // A stale backup must not resurrect the pre-edit text or its replies.
+    const revisions=await db`select sequence,id,occurred_at,decision from app.safety_journal where decision->>'kind'='photo_interactions' and decision->>'action'='revision' and decision->>'id'=${parent.context.id}`;
+    const targetColumn=attachment?'media_id':'photo_id',authorKey={id:reader.deviceId,member_id:reader.id,public_key:reader.keys.publicKey,fingerprint:reader.keys.fingerprint};
+    await db`insert into app.photo_interactions(id,${db(targetColumn)},author_id,kind,envelope,author_key) values(${parent.context.id},${root},${reader.id},'comment',${db.json(parent)},${db.json(authorKey)})`;
+    await db`update app.safety_journal_state set restore_quarantined=true where id`;
+    await db`select app.replay_safety_batch(${db.json(revisions as any)})`;
+    await db`update app.safety_journal_state set restore_quarantined=false where id`;
+    expect(await db`select id from app.photo_interactions where id=${parent.context.id}`).toHaveLength(0);
+    const reported=await make(root,'comment',{text:'Reported comment'});expect((await call(reader.id,path,'POST',{envelope:reported})).status).toBe(201);
+    const reportId=randomUUID(),subject='photo-moderator-'+randomUUID();
+    await db`insert into public.staff_users(subject,email,roles) values(${subject},${subject+'@example.test'},array['moderation'])`;
+    await db`insert into app.reports(id,reporter,target_member,target_id,reason) values(${reportId},${owner.id},${reader.id},${reported.context.id},'spam')`;
+    await db.begin(async sql=>{await sql`set local role porchday_auth`;await sql`select app.moderate_report(${subject},${reportId},'remove_content','spam')`;});
+    expect(await db`select id from app.photo_interactions where id=${reported.context.id}`).toHaveLength(0);
+
+  });
+
   it("shares encrypted photo conversations only with current readers and supports retry-safe reactions",async()=>{
     const owner=await person(),reader=await person(),outsider=await person();await connect(owner,reader);
     const {id}=await publish(owner,"connections"),path=`/photos/${id}/interactions`;
@@ -248,7 +302,7 @@ suite("Encrypted independent photo API",()=>{
     const decoded=await decryptObject({envelope:listed.data.items[0].envelope,privateKey:owner.key,authorPublicKey:reader.keys.publicKey,expectedContext:comment.context});
     expect(decoded).toEqual({text:"A lovely photo"});
     const wrong={...comment,context:{...comment.context,id:randomUUID(),parentId:randomUUID()}};
-    expect((await call(reader.id,path,"POST",{envelope:wrong})).status).toBe(400);
+    expect((await call(reader.id,path,"POST",{envelope:wrong})).status).toBe(404);
     const reaction=await seal(reader,{emoji:"love"},1,{id:randomUUID(),kind:"reaction",audience:"photo",parentId:id});
     expect((await call(reader.id,path,"POST",{envelope:reaction})).status).toBe(201);
     const replacement=await seal(reader,{emoji:"celebrate"},1,{id:randomUUID(),kind:"reaction",audience:"photo",parentId:id});
