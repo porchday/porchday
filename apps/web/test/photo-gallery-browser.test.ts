@@ -19,7 +19,7 @@ async function fixture(page:Page,local=false){
  const css=await readFile('apps/web/src/styles.css','utf8')+await readFile('apps/web/src/retro.css','utf8');
  await page.route(origin+'/**',route=>route.fulfill({contentType:'text/html',body:`<meta name="viewport" content="width=device-width,initial-scale=1"><style>${css}</style><div id="root"></div><script>${js}</script>`}));await page.goto(origin);
 }
-async function caption(page:Page,id:string){await page.locator('.photo-viewer-stage img').filter({hasNotText:'never'}).waitFor();await expect.poll(()=>page.locator('.photo-viewer-stage img').getAttribute('alt')).toBe('Caption '+id);}
+async function caption(page:Page,id:string){await page.locator('.photo-viewer-stage img').filter({hasNotText:'never'}).waitFor();await expect.poll(()=>page.locator('.photo-viewer-stage img').getAttribute('alt')).toBe('Caption '+id);await expect.poll(()=>page.locator('.photo-viewer-stage').evaluate(e=>!!(e as HTMLElement).style.width)).toBe(true);}
 async function swipe(page:Page,dx:number,dy=0){const b=(await page.locator('.photo-viewer-stage').boundingBox())!;const x=b.x+b.width/2,y=b.y+b.height/2;await page.mouse.move(x,y);await page.mouse.down();await page.mouse.move(x+dx,y+dy,{steps:5});await page.mouse.up();}
 it.each(['chromium','webkit'] as const)('%s browses across posts/pages, preserves pan and boundaries, and restores focus',async engine=>{
  const browser=await(engine==='chromium'?chromium:webkit).launch();try{const page=await browser.newPage({viewport:{width:390,height:844}});await fixture(page);await page.getByRole('button',{name:'Open first photo'}).click();await caption(page,'one');
