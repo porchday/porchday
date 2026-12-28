@@ -1,3 +1,4 @@
+import {CommentCount} from './CommentCount';
 import {CommentInput} from "./CommentInput";
 import {ReportDialog} from "./ReportDialog";
 export {ReportDialog} from "./ReportDialog";
@@ -1131,8 +1132,7 @@ export function PostCard({
           }}
         >
           <Icon name="comment" size={18} />
-          {details?.comments?.length || row.comment_count || ""}{" "}
-          <span>Comment</span>
+          <CommentCount count={details?.comments?.length ?? row.comment_count ?? 0}/>
         </button>
       </div>
       {showComments && (

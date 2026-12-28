@@ -1,3 +1,4 @@
+import {CommentCount} from './CommentCount';
 import {CommentInput} from './CommentInput';
 import {Tags,useMentionResolver,validTags,type PersonTag} from './PeopleTags';
 import {PostText} from './PostText';
@@ -72,7 +73,7 @@ export function PhotoInteractions({photo,notifyChanges=false}:{photo:PhotoConver
  </div></article>{comments.filter(child=>child.parent_id===row.id).map(child=>branch(child,depth+1))}</div>;}
  if(expired)return <p>This photo has expired.</p>;
  return <section ref={ref} className="photo-conversation" aria-label="Photo comments and reactions">
-  <div className="post-actions"><div className="reaction-area"><div className="reaction-chips">{reactionControls(root)}</div></div><button type="button" className="text-button comment-toggle" aria-label="Comment" aria-expanded={expanded} onClick={()=>setExpanded(!expanded)}><Icon name="comment" size={18}/>{comments.length||''} <span>Comment</span></button></div>
+  <div className="post-actions"><div className="reaction-area"><div className="reaction-chips">{reactionControls(root)}</div></div><button type="button" className="text-button comment-toggle" aria-expanded={expanded} onClick={()=>setExpanded(!expanded)}><Icon name="comment" size={18}/><CommentCount count={comments.length}/></button></div>
   {picker&&<EmojiPicker onSelect={value=>send('reaction',value,picker)} onClose={()=>setPicker(null)} busy={action.busy} error={action.error} returnFocusRef={addButton}/>}
   {!picker&&<Alert>{action.error}</Alert>}
   {rows.some(r=>r.kind==='reaction'&&r.error)&&<p className="small-copy">Some reactions could not be opened.</p>}
