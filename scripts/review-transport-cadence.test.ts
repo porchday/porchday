@@ -36,3 +36,27 @@ it('does not invent TCP timing for aborted, invalid, missing or skipped attempts
  expect(transportCadence(r,iso(0),iso(400)).connectionTiming).toMatchObject({timeoutAttempts:4,tcpTimingMissing:3,otherOrUnfinishedAttempts:1,tcpBetweenQuarterAndThreeQuarterBudget:1,journeysWithLateTcp:0});
  expect(()=>transportCadence(r,iso(0),iso(400),0)).toThrow('INVALID_CONNECT_TIMEOUT');
 });
+
+
+it('retains TCP-only failures omitted by the earlier TLS-only report',()=>{
+ const r=rows([20]);r[0].checks=[{name:'monitor_freshness',ok:false,failure:'transport_or_response',connection:{phase:'tcp',attempts:[{family:4,error:'UND_ERR_CONNECT_TIMEOUT'}]}}];
+ const result=transportCadence(r,iso(0),iso(400));
+ expect(result.failedJourneys).toBe(1);expect(result.failedChecksByPhase).toEqual({dns:0,tcp:1,tls:0});
+ expect(result.episodesWithStatusFailure).toBe(1);expect(result.connectionTiming.tcpTimingMissing).toBe(1);
+ expect(result.episodeDetails[0]).toMatchObject({firstFailedAt:iso(20),lastFailedAt:iso(20),observedSpanMs:0});
+});
+it('joins mixed connection phases without counting one journey twice or inventing outage duration',()=>{
+ const r=rows([20,60]);r[0].checks=[{name:'login',ok:false,connection:{phase:'dns',attempts:[]}},{name:'legacy_anonymous_session',ok:false,connection:{phase:'tcp',attempts:[]}}];
+ const result=transportCadence(r,iso(0),iso(400));
+ expect(result.failedJourneys).toBe(2);expect(result.episodes).toBe(1);
+ expect(result.failedChecksByPhase).toEqual({dns:1,tcp:1,tls:1});
+ expect(result.episodeDetails[0]).toMatchObject({failedJourneys:2,observedSpanMs:40000,failedChecksByPhase:{dns:1,tcp:1,tls:1}});
+ expect(r[1].healthy).toBe(true);
+});
+it('does not claim status-path correlation from a completed HTTP response',()=>{
+ const r=rows([20]);r[0].checks.push({name:'monitor_freshness',ok:false,status:503,connection:{phase:'ready',attempts:[]}});
+ r[1].checks=[{name:'login',ok:false,status:503,connection:{phase:'tls',attempts:[]}}];
+ r[2].checks=[{name:'logout',ok:false,failure:'dependency',connection:{phase:'tcp',attempts:[]}}];
+ const result=transportCadence(r,iso(0),iso(400));expect(result.episodesWithStatusFailure).toBe(0);expect(result.failedJourneys).toBe(1);
+ expect(result.failedChecksByPhase).toEqual({dns:0,tcp:0,tls:1});
+});
