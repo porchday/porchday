@@ -5021,3 +5021,12 @@ button.trace-row:focus-visible {
 @media (max-width: 767px) {
  .vertical-gallery-scroll .gallery-post-summary { max-height: none; overflow: visible; }
 }
+
+.photo-conversation > .comments { margin: 0; padding: 12px 0 0; border-radius: 0; }
+.photo-conversation .comment-bubble > strong { display: block; }
+.photo-comment-composer { display: grid; gap: 8px; margin-top: 12px; }
+.photo-comment-composer > label { display: grid; gap: 6px; font-size: .9rem; }
+.photo-comment-composer textarea { display: block; box-sizing: border-box; width: 100%; min-height: 88px; font: inherit; }
+.photo-comment-footer { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 16px; }
+.photo-comment-footer > .button { width: auto; margin-left: auto; flex: 0 0 auto; }
+.photo-conversation .comment-tools > .text-button { font-size: .85rem; min-height: 32px; }

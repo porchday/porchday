@@ -1,4 +1,4 @@
-import {TagPicker,Tags,useMentionResolver,type PersonTag} from "./PeopleTags";
+import {Tags,useMentionResolver,type PersonTag} from "./PeopleTags";
 import {PostText} from "./PostText";
 import {useNearViewport} from "./near-viewport";
 import {ReactionChips} from "./ReactionChips";
@@ -59,9 +59,9 @@ export function PhotoInteractions({photo,notifyChanges=false}:{photo:PhotoConver
   {rows.some(r=>r.kind==="reaction"&&r.error)&&<p className="small-copy">Some reactions could not be opened.</p>}
   {next&&!expanded&&<button type="button" className="text-button" disabled={action.busy} onClick={()=>action.run(()=>load(next))}>Load more reactions and comments</button>}
   {expanded&&<section className="comments" aria-label="Comments">
-   {comments.map(row=><article key={row.id} className="comment"><strong>@{row.author_handle||"member"}</strong><p style={{whiteSpace:"pre-wrap"}}>{row.error||<PostText text={String(row.content?.text||"")} tags={row.content?.tags}/>}</p><Tags value={row.content?.tags}/>{write&&(row.author_id===vault.member.id||photo.owner_id===vault.member.id)&&<Button variant="quiet" disabled={action.busy} onClick={()=>action.runSave(async()=>{await del(`${route}/${row.id}`);await load();notify();})}>Delete comment</Button>}</article>)}
+   {comments.map(row=><article key={row.id} className="comment"><div className="comment-main"><div className="comment-bubble"><strong>@{row.author_handle||"member"}</strong><p style={{whiteSpace:"pre-wrap"}}>{row.error||<PostText text={String(row.content?.text||"")} tags={row.content?.tags}/>}</p><Tags value={row.content?.tags}/></div>{write&&(row.author_id===vault.member.id||photo.owner_id===vault.member.id)&&<div className="comment-tools"><button type="button" className="text-button" aria-label="Delete comment" disabled={action.busy} onClick={()=>action.runSave(async()=>{await del(`${route}/${row.id}`);await load();notify();})}>Delete</button></div>}</div></article>)}
    {next&&<Button busy={action.busy} onClick={()=>action.run(()=>load(next))}>Load more comments and reactions</Button>}
-   {write&&<form className="form-stack comment-composer" onSubmit={e=>{e.preventDefault();if(text.trim())void send("comment",text.trim());}}><label>Comment<textarea data-diagnostic-input="photo-comment" maxLength={5000} value={text} disabled={action.busy} onChange={e=>setText(e.target.value)} placeholder="Write a comment…"/></label><TagPicker text={text} value={tags} onChange={setTags} disabled={action.busy}/><Button variant="primary" type="submit" disabled={!text.trim()} busy={action.busy}>Comment</Button></form>}
+   {write&&<form className="photo-comment-composer" onSubmit={e=>{e.preventDefault();if(text.trim())void send("comment",text.trim());}}><label>Comment<textarea data-diagnostic-input="photo-comment" maxLength={5000} value={text} disabled={action.busy} onChange={e=>setText(e.target.value)} placeholder="Write a comment…" rows={3}/></label><div className="photo-comment-footer"><span className="small-copy">Use @name to mention someone.</span><Button variant="primary compact" type="submit" disabled={!text.trim()} busy={action.busy}>Post comment</Button></div></form>}
   </section>}
  </section>;
 }

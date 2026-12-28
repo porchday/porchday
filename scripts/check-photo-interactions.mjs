@@ -18,9 +18,10 @@ try{for(const width of [320,390,1200]){
  await page.getByRole('button',{name:'Add a reaction',exact:true}).waitFor();
  await page.locator('.comment-toggle').click();
  await page.getByRole('textbox',{name:'Comment',exact:true}).fill('A lovely photo');
- await page.locator('form').getByRole('button',{name:'Comment',exact:true}).click();await page.getByText('Synthetic network failure. Retry.').waitFor();
+ const layout=await page.locator('.photo-comment-composer').evaluate(form=>{const label=form.querySelector('label'),input=form.querySelector('textarea'),button=form.querySelector('button[type=submit]');return {form:form.getBoundingClientRect().width,input:input.getBoundingClientRect().width,inputTop:input.getBoundingClientRect().top,labelTop:label.getBoundingClientRect().top,button:button.getBoundingClientRect().width};});if(Math.abs(layout.form-layout.input)>2||layout.inputTop<=layout.labelTop||layout.button>=layout.form)throw Error('Photo comment composer alignment failed');if(await page.getByRole('button',{name:'Tag people',exact:true}).count())throw Error('Photo tagging should not appear in the comment composer');
+ await page.locator('form').getByRole('button',{name:'Post comment',exact:true}).click();await page.getByText('Synthetic network failure. Retry.').waitFor();
  assert.equal(await page.getByRole('textbox').inputValue(),'A lovely photo');
- await page.locator('form').getByRole('button',{name:'Comment',exact:true}).click();await page.getByText('A lovely photo',{exact:true}).waitFor();
+ await page.locator('form').getByRole('button',{name:'Post comment',exact:true}).click();await page.getByText('A lovely photo',{exact:true}).waitFor();
  assert.equal(await page.getByRole('textbox').inputValue(),'');assert.equal(await page.evaluate(()=>sent[0]===sent[1]),true);
  await page.getByRole('button',{name:'Add a reaction',exact:true}).click();await page.getByRole('button',{name:'Love',exact:true}).click();await page.waitForFunction(()=>rows.some(r=>r.envelope.payload.emoji==='love'));
  await page.getByRole('button',{name:'Add a reaction',exact:true}).click();await page.getByRole('button',{name:'Like',exact:true}).click();await page.waitForFunction(()=>rows.filter(r=>r.kind==='reaction').length===1&&rows.some(r=>r.envelope.payload.emoji==='like'));
