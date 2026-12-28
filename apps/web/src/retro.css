@@ -2442,5 +2442,5 @@ body
   pointer-events: none;
 }
 
-.comment-main > .comment-bubble { border: 0; background: transparent; }
+.comment-main > .comment-bubble { border: 0; background: transparent; padding-bottom: 2px; }
 .comment-input > textarea { border: 0; background: transparent; }
