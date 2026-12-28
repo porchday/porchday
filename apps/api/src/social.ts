@@ -1,3 +1,4 @@
+import {registerAttachmentInteractionRoutes} from "./attachment-interactions";
 import {registerKeyRecovery,KeyRecoveryError} from './key-recovery';
 import {registerNotificationPreviewRoutes,notificationPreviewSchema,storeNotificationPreview} from './notification-previews';
 import {registerFeedReadRoutes} from './social-feed-read';
@@ -186,6 +187,7 @@ export function createSocialRoutes() {
     registerKeyRecovery(app);
     registerPhotoRoutes(app,{tx,body,fail,id,writeAllowed,checkEnvelope});
     registerPhotoInteractionRoutes(app,{tx,body,fail,id,writeAllowed,checkEnvelope});
+    registerAttachmentInteractionRoutes(app,{tx,body,fail,id,writeAllowed,checkEnvelope});
     registerAlbumRoutes(app,{tx,body,fail,id,writeAllowed,checkEnvelope});
     registerCalendarRoutes(app,{tx,body,fail,id,writeAllowed,checkEnvelope});
     registerEmojiRoutes(app,{tx,body,fail,id,writeAllowed,checkEnvelope});

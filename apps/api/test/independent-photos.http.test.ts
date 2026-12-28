@@ -198,6 +198,44 @@ suite("Encrypted independent photo API",()=>{
     expect((await call(owner.id,path+"/refresh-audience")).data.devices.some((d:any)=>d.member_id===pending.id)).toBe(false);
   },60000);
 
+  it("keeps attachment conversations separate from the post, siblings and independent photos",async()=>{
+    const owner=await person(),reader=await person(),outsider=await person();await connect(owner,reader);
+    const postId=randomUUID(),a=await uploadGrant(owner,postId,"connections"),b=await uploadGrant(owner,postId,"connections");
+    const post=await seal(owner,{text:"Post",media:[{id:a.media_id,mime:"image/jpeg"},{id:b.media_id,mime:"image/jpeg"}]},1,{id:postId,kind:"post",audience:"connections"});
+    expect((await call(owner.id,"/posts","POST",{envelope:post,media_ids:[a.media_id,b.media_id]})).status).toBe(201);
+    const path=`/media/${a.media_id}/interactions`;
+    const target=await call(reader.id,`/media/${a.media_id}/photo-conversation`);expect(target.data.attachment.attachment.postId).toBe(postId);
+    expect((await call(outsider.id,path)).status).toBe(404);
+    async function interaction(kind:"comment"|"reaction",payload:unknown,media=a.media_id){
+      const snapshot=(await call(reader.id,"/audiences?post_id="+postId)).data;
+      return encryptObject({payload,signingKey:reader.key,context:{id:randomUUID(),kind,authorId:reader.id,authorDeviceId:reader.deviceId,audience:"connections",parentId:media,groupId:null,createdAt:new Date().toISOString(),expiresAt:null,revision:1,epoch:snapshot.epoch},recipients:snapshot.devices.map((d:any)=>({memberId:d.member_id,deviceId:d.id,publicKey:d.public_key}))});
+    }
+    const comment=await interaction("comment",{text:"Only on the first photo"});
+    expect((await call(reader.id,path,"POST",{envelope:comment})).status).toBe(201);
+    expect((await call(reader.id,path,"POST",{envelope:comment})).status).toBe(201);
+    expect((await call(reader.id,`/media/${b.media_id}/interactions`,"POST",{envelope:comment})).status).toBe(400);
+    const rows=(await call(owner.id,path)).data.items;expect(rows).toHaveLength(1);
+    expect(await decryptObject({envelope:rows[0].envelope,privateKey:owner.key,authorPublicKey:reader.keys.publicKey,expectedContext:comment.context})).toEqual({text:"Only on the first photo"});
+    expect((await call(owner.id,`/media/${b.media_id}/interactions`)).data.items).toHaveLength(0);
+    expect((await call(owner.id,"/posts/"+postId)).data.comments).toHaveLength(0);
+    const reaction=await interaction("reaction",{emoji:"love"}),replacement=await interaction("reaction",{emoji:"care"});
+    expect((await call(reader.id,path,"POST",{envelope:reaction})).status).toBe(201);
+    expect((await call(reader.id,path,"POST",{envelope:replacement})).status).toBe(201);
+    expect((await call(reader.id,path,"POST",{envelope:reaction})).status).toBe(409);
+    expect((await call(owner.id,path)).data.items.filter((r:any)=>r.kind==="reaction")).toHaveLength(1);
+    const job=randomUUID();await db`insert into app.data_transfer_jobs(id,member_id,kind,state) values(${job},${reader.id},'export','complete')`;
+    const exported=await withMember(env,reader.id,async sql=>sql`select app.export_page(${job},'photo_interactions','') as page`);
+    expect(exported[0].page.photo_interactions).toHaveLength(2);expect(exported[0].page.photo_interactions.every((r:any)=>r.parent_id===a.media_id&&r.media_id===a.media_id)).toBe(true);
+    expect((await call(owner.id,path+"/"+comment.context.id,"DELETE")).status).toBe(200);
+    expect((await call(reader.id,path,"POST",{envelope:comment})).status).toBe(409);
+    expect((await db`select state from app.data_transfer_jobs where id=${job}`)[0].state).toBe("invalidated");
+    expect(await db`select id from app.safety_journal where decision->>'kind'='photo_interactions' and decision->>'id'=${comment.context.id}`).toHaveLength(1);
+    await db`insert into app.blocks(actor,target) values(${owner.id},${reader.id})`;
+    expect((await call(reader.id,path)).status).toBe(404);expect((await call(owner.id,path)).data.items).toHaveLength(0);
+    await db`delete from app.media_assets where id=${a.media_id}`;
+    expect(await db`select id from app.photo_interactions where media_id=${a.media_id}`).toHaveLength(0);
+  });
+
   it("shares encrypted photo conversations only with current readers and supports retry-safe reactions",async()=>{
     const owner=await person(),reader=await person(),outsider=await person();await connect(owner,reader);
     const {id}=await publish(owner,"connections"),path=`/photos/${id}/interactions`;
@@ -490,6 +528,7 @@ suite("Encrypted independent photo API",()=>{
     const original=await seal(owner,{text:"Original post",media:[{id:source.media_id,mime:"image/jpeg"}]},1,{id:postId,kind:"post",audience:"connections"});
     expect((await call(owner.id,"/posts","POST",{envelope:original,media_ids:[source.media_id]})).status).toBe(201);
     const postBefore=(await call(owner.id,"/posts/"+postId)).data.post;
+    expect((await call(owner.id,`/media/${source.media_id}/photo-conversation`)).data.photo).toBeNull();
     const album=randomUUID(),albumEnvelope=await seal(owner,{name:"Album"},1,{id:album,kind:"album"});
     expect((await call(owner.id,"/albums","POST",{envelope:albumEnvelope})).status).toBe(201);
     const shared=await seal(owner,{name:"Album"},2,{...albumEnvelope.context,audience:"album",groupId:album,revision:2},{memberId:albumReader.id,role:"read"});
@@ -505,6 +544,13 @@ suite("Encrypted independent photo API",()=>{
     const body={id:source.media_id,photo_date:"2026-10-31",expires_at:null,source_media_id:source.media_id,source_date:sourceDate,grants:[direct,copy].map(g=>({envelope:g.envelope,media_id:g.media_id}))};
     const result=await call(owner.id,"/photos","POST",body);expect(result.status,JSON.stringify(result.data)).toBe(201);
     expect((await call(owner.id,"/posts/"+postId)).data.post).toEqual(postBefore);
+    const conversation=await call(owner.id,`/media/${source.media_id}/photo-conversation`);
+    expect(conversation.status).toBe(200);expect(conversation.data.photo.id).toBe(source.media_id);expect(conversation.data.photo.grants).toHaveLength(2);
+    // Seeing the original post does not grant access to the independent photo's audience.
+    expect((await call(reader.id,`/media/${source.media_id}/photo-conversation`)).data.photo).toBeNull();
+    expect((await call(albumReader.id,`/media/${source.media_id}/photo-conversation`)).status).toBe(404);
+    expect((await call(outsider.id,`/media/${source.media_id}/photo-conversation`)).status).toBe(404);
+
     expect((await call(reader.id,"/posts/"+postId)).status).toBe(200);
     expect((await call(albumReader.id,"/posts/"+postId)).status).toBe(404);
     expect((await call(reader.id,"/photo-feed")).data.items.map((e:any)=>e.kind)).toEqual(["attachment"]);

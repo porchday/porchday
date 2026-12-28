@@ -1,4 +1,5 @@
 import {PostConversation} from "./PostConversation";
+import {GalleryConversation} from "./GalleryConversation";
 import {PostPhotoMosaic} from "./PostPhotoMosaic";
 import {PhotoGallery,usePhotoGallery} from './PhotoGallery';
 import {CachedEncryptedPhoto} from "./CachedEncryptedPhoto";
@@ -1101,7 +1102,7 @@ export function PostCard({
           <Tags value={content.tags}/>
           {row.on_behalf_of && <p className="muted">Posted on behalf of {validTags(content.tags).find(t=>t.kind==="child"&&t.id===row.on_behalf_of)?.label||"a child"} by @{row.author_handle||"the author"}.</p>}
           {content.media && (
-            <PhotoGallery inherit sources={[{id:row.id,discussion:()=> <PostConversation postId={row.id}/>,photos:async()=>content.media!.map(media=>({media}))}]}>
+            <PhotoGallery inherit sources={[{id:row.id,header:()=> <PostConversation postId={row.id} summary/>,discussion:mediaId=> <GalleryConversation postId={row.id} mediaId={mediaId} onlyPhoto/>,photos:async()=>content.media!.map(media=>({media}))}]}>
               {content.media.length>1&&content.media.every(media=>!isVideo(media.mime))
                 ? <PostPhotoMosaic media={content.media}/>
                 : <div className={`post-photos photos-${Math.min(content.media.length, 3)}`}>

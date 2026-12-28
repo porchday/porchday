@@ -10,7 +10,7 @@ import {photoCache} from './photo-cache';
 import {validatedMedia} from './video';
 
 export type GalleryPhoto={media:MediaPayload;photoProof?:PhotoProof};
-export type GallerySource={id:string;parentId?:string;photos:()=>Promise<GalleryPhoto[]>;discussion?:()=>React.ReactNode};
+export type GallerySource={id:string;parentId?:string;photos:()=>Promise<GalleryPhoto[]>;header?:()=>React.ReactNode;discussion?:(mediaId:string)=>React.ReactNode};
 export type GalleryPage={sources:GallerySource[];next:string|null};
 const Gallery=createContext<((media:MediaPayload,source?:string,photoProof?:PhotoProof,trigger?:HTMLElement)=>boolean)|null>(null);
 const Group=createContext<string|undefined>(undefined);
@@ -24,7 +24,7 @@ function GalleryController({sources,next,loadMore,children}:{sources:GallerySour
  const [selection,setSelection]=useState<{source:string;photo:GalleryPhoto;trigger?:HTMLElement;sources:GallerySource[];next:string|null}|null>(null);
  const close=()=>setSelection(null);
 
- const open=(media:MediaPayload,source?:string,photoProof?:PhotoProof,trigger?:HTMLElement)=>{const id=source??sources[0]?.id;if(!id||!sources.some(row=>row.id===id))return false;setSelection({source:id,photo:{media,photoProof},trigger,sources:[...sources],next});return true;};
+ const open=(media:MediaPayload,source?:string,photoProof?:PhotoProof,trigger?:HTMLElement)=>{const id=source??sources[0]?.id;if(!id||!sources.some(row=>row.id===id))return false;setSelection({source:id,photo:{media,photoProof},trigger,sources:sources.find(s=>s.id===id)?.header?sources.filter(s=>s.id===id):[...sources],next:sources.find(s=>s.id===id)?.header?null:next});return true;};
  return <Gallery.Provider value={open}>{children}{selection&&<VerticalPhotoGallery initial={selection} loadMore={loadMore} onClose={close}/>}</Gallery.Provider>;
 }
 export function GalleryImage({photo,onAvailability,...controls}:{photo:GalleryPhoto;onAvailability?:(available:boolean)=>void;inline?:boolean;returnFocus?:HTMLElement;onClose:()=>void;notice?:string}){

@@ -4978,7 +4978,7 @@ button.trace-row:focus-visible {
 .people-tag-options label { display:flex; align-items:center; gap:.6rem; min-height:44px; }
 .people-tag-options input[type=checkbox] { width:1.2rem; height:1.2rem; flex:none; }
 
-/* Mobile-first original-photo stream; discussions follow the visible photo. */
+/* Full-post photo browsing: vertical on mobile, horizontal on desktop. */
 .vertical-photo-gallery { position: fixed; inset: 0; width: 100vw; height: 100dvh; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; background: #171612; color: #f4e7dc; overflow: hidden; }
 .vertical-photo-gallery[open] { display: flex; flex-direction: column; }
 .vertical-gallery-heading { display: flex; align-items: center; gap: 12px; flex: 0 0 auto; padding: max(8px, env(safe-area-inset-top)) 12px 8px; }
@@ -4987,10 +4987,37 @@ button.trace-row:focus-visible {
 .vertical-gallery-scroll { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; position: relative; touch-action: pan-y; }
 .vertical-gallery-scroll > article { margin: 0 0 20px; }
 .vertical-gallery-scroll > button, .vertical-gallery-scroll > p { margin: 12px; }
-.photo-viewer.photo-viewer-inline { position: relative; inset: auto; display: flex; flex-direction: column; width: 100%; height: min(max(160px, calc(100dvh - 180px)), calc(100vw / var(--photo-aspect, 1) + 60px)); min-height: 0; background: transparent; }
+.photo-viewer.photo-viewer-inline { position: relative; inset: auto; display: flex; flex-direction: column; width: 100%; height: min(max(160px, calc(100dvh - 180px)), calc(100vw / var(--photo-aspect, 1) + max(60px, 2 * 1.45 * .9rem + 16px))); min-height: 0; background: transparent; }
 .photo-viewer-inline .photo-viewer-stage { touch-action: pan-y; cursor: auto; }
-.photo-enlarge { position: absolute; z-index: 1; top: 8px; right: 12px; min-width: 44px; min-height: 44px; background: #171612b3; color: #fff; border: 0; }
-.vertical-gallery-discussion { flex: 0 0 auto; max-height: 45dvh; overflow-y: auto; overscroll-behavior: contain; padding: 8px max(12px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)); border-top: 1px solid #abbcd0; background: #fff; color: #23354a; }
-.vertical-gallery-discussion .post-actions { margin: 0; padding: 4px 0; border: 0; }
-.vertical-gallery-discussion .comments { max-width: none; }
-.vertical-gallery-discussion .text-button, .vertical-gallery-discussion .reaction-add, .vertical-gallery-discussion .small-copy { color: inherit; }
+
+/* Mobile images share the full available width, regardless of orientation. */
+@media (max-width: 767px) {
+ .photo-viewer.photo-viewer-inline { height: calc(100vw / var(--photo-aspect, 1) + max(60px, 2 * 1.45 * .9rem + 16px)); }
+}
+@media (min-width: 768px) {
+ .vertical-gallery-scroll { display: flex; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; }
+ .vertical-gallery-scroll > article { flex: 0 0 100%; min-width: 0; height: 100%; margin: 0; scroll-snap-align: start; }
+ .vertical-gallery-scroll .gallery-image, .vertical-gallery-scroll .photo-viewer-inline { height: 100%; }
+ .vertical-gallery-scroll > button, .vertical-gallery-scroll > p { flex: 0 0 auto; align-self: center; }
+ .gallery-arrows { display: flex; justify-content: space-between; padding: 4px 12px; }
+ .gallery-arrows button { min-width: 44px; min-height: 44px; }
+}
+.gallery-conversation-tabs { display: flex; gap: 16px; margin-bottom: 4px; }
+.gallery-conversation-tabs button { background: transparent; color: inherit; padding: 4px 0; border: 0; border-bottom: 2px solid transparent; }
+.gallery-conversation-tabs button[aria-pressed=true] { border-bottom-color: currentColor; }
+
+.gallery-post-summary, .gallery-photo-discussion { background: #fff; color: #23354a; padding: 12px; }
+.gallery-post-summary { flex: 0 0 auto; max-height: 35dvh; overflow-y: auto; border-bottom: 1px solid #abbcd0; }
+.gallery-post-text { white-space: pre-wrap; margin: 8px 0; }
+.gallery-post-text .text-button { display: inline; min-height: 0; padding: 0; color: inherit; opacity: .7; }
+.gallery-photo-discussion:empty, .gallery-photo-discussion:has(> section:empty) { display: none; }
+.gallery-post-summary .post-actions, .gallery-photo-discussion .post-actions { margin: 0; border: 0; padding: 4px 0; }
+@media (min-width: 768px) {
+ .vertical-gallery-scroll > article { display: flex; flex-direction: column; }
+ .vertical-gallery-scroll .gallery-image { flex: 1; min-height: 0; height: auto; }
+ .gallery-photo-discussion { flex: 0 0 auto; max-height: 35dvh; overflow-y: auto; }
+}
+
+@media (max-width: 767px) {
+ .vertical-gallery-scroll .gallery-post-summary { max-height: none; overflow: visible; }
+}
