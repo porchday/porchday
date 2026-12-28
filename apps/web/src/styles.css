@@ -4990,18 +4990,9 @@ button.trace-row:focus-visible {
 .photo-viewer.photo-viewer-inline { position: relative; inset: auto; display: flex; flex-direction: column; width: 100%; height: min(max(160px, calc(100dvh - 180px)), calc(100vw / var(--photo-aspect, 1) + max(60px, 2 * 1.45 * .9rem + 16px))); min-height: 0; background: transparent; }
 .photo-viewer-inline .photo-viewer-stage { touch-action: pan-y; cursor: auto; }
 
-/* Mobile images share the full available width, regardless of orientation. */
-@media (max-width: 1023px) {
- .photo-viewer.photo-viewer-inline { height: calc(100vw / var(--photo-aspect, 1) + max(60px, 2 * 1.45 * .9rem + 16px)); }
-}
-@media (min-width: 1024px) {
- .vertical-gallery-scroll { display: flex; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; }
- .vertical-gallery-scroll > article { flex: 0 0 100%; min-width: 0; height: 100%; margin: 0; scroll-snap-align: start; }
- .vertical-gallery-scroll .gallery-image, .vertical-gallery-scroll .photo-viewer-inline { height: 100%; }
- .vertical-gallery-scroll > button, .vertical-gallery-scroll > p { flex: 0 0 auto; align-self: center; }
- .gallery-arrows { display: flex; justify-content: space-between; padding: 4px 12px; }
- .gallery-arrows button { min-width: 44px; min-height: 44px; }
-}
+/* Full-post browsing stays vertical at every width; photo clicks open a carousel. */
+.photo-viewer.photo-viewer-inline { height: calc(100vw / var(--photo-aspect, 1) + max(60px, 2 * 1.45 * .9rem + 16px)); }
+.photo-viewer-inline .photo-viewer-stage[role=button] { cursor: zoom-in; }
 .gallery-conversation-tabs { display: flex; gap: 16px; margin-bottom: 4px; }
 .gallery-conversation-tabs button { background: transparent; color: inherit; padding: 4px 0; border: 0; border-bottom: 2px solid transparent; }
 .gallery-conversation-tabs button[aria-pressed=true] { border-bottom-color: currentColor; }
@@ -5012,15 +5003,7 @@ button.trace-row:focus-visible {
 .gallery-post-text .text-button { display: inline; min-height: 0; padding: 0; color: inherit; opacity: .7; }
 .gallery-photo-discussion:empty, .gallery-photo-discussion:has(> section:empty) { display: none; }
 .gallery-post-summary .post-actions, .gallery-photo-discussion .post-actions { margin: 0; border: 0; padding: 4px 0; }
-@media (min-width: 1024px) {
- .vertical-gallery-scroll > article { display: block; overflow-y: auto; overscroll-behavior-y: contain; }
- .vertical-gallery-scroll .gallery-image { height: calc(100% - 60px); min-height: 160px; }
- .gallery-photo-discussion { max-height: none; overflow: visible; }
-}
-
-@media (max-width: 1023px) {
- .vertical-gallery-scroll .gallery-post-summary { max-height: none; overflow: visible; }
-}
+.vertical-gallery-scroll .gallery-post-summary { max-height: none; overflow: visible; }
 
 .photo-conversation > .comments { margin: 0; padding: 12px 0 0; border-radius: 0; }
 .photo-conversation .comment-bubble > strong { display: block; }

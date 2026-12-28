@@ -15,7 +15,7 @@ export function PostPhotoMosaic({media}:{media:MediaPayload[]}) {
       type="button"
       className="post-mosaic-tile"
       aria-label={`Open photo ${index+1} of ${media.length}${photo.alt?`: ${photo.alt}`:""}${index===visible.length-1&&extra?`. ${extra} more photos`:""}`}
-      onClick={event=>open(photo,undefined,event.currentTarget)}
+      onClick={event=>open(photo,undefined,event.currentTarget,index===visible.length-1&&extra>0?"post":"carousel")}
     >
       <EncryptedPhoto media={photo} thumbnail/>
       {index===visible.length-1&&extra>0&&<span className="post-mosaic-overflow" aria-hidden="true">+{extra}</span>}

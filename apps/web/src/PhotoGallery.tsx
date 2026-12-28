@@ -5,6 +5,7 @@ import type {MediaPayload} from './api';
 import {useVault} from './vault';
 import {PhotoViewer} from './PhotoViewer';
 import {VerticalPhotoGallery} from './VerticalPhotoGallery';
+import {FullscreenPhotoGallery} from './FullscreenPhotoGallery';
 import {useNearViewport} from './near-viewport';
 import {photoCache} from './photo-cache';
 import {validatedMedia} from './video';
@@ -12,23 +13,24 @@ import {validatedMedia} from './video';
 export type GalleryPhoto={media:MediaPayload;photoProof?:PhotoProof};
 export type GallerySource={id:string;parentId?:string;photos:()=>Promise<GalleryPhoto[]>;header?:()=>React.ReactNode;discussion?:(mediaId:string)=>React.ReactNode};
 export type GalleryPage={sources:GallerySource[];next:string|null};
-const Gallery=createContext<((media:MediaPayload,source?:string,photoProof?:PhotoProof,trigger?:HTMLElement)=>boolean)|null>(null);
+const Gallery=createContext<((media:MediaPayload,source?:string,photoProof?:PhotoProof,trigger?:HTMLElement,mode?:'post'|'carousel')=>boolean)|null>(null);
 const Group=createContext<string|undefined>(undefined);
 export function PhotoGalleryGroup({id,children}:{id:string;children:React.ReactNode}){return <Group.Provider value={id}>{children}</Group.Provider>;}
-export function usePhotoGallery(){const open=useContext(Gallery),group=useContext(Group);return (media:MediaPayload,photoProof?:PhotoProof,trigger?:HTMLElement)=>open?.(media,group,photoProof,trigger)??false;}
+export function usePhotoGallery(){const open=useContext(Gallery),group=useContext(Group);return (media:MediaPayload,photoProof?:PhotoProof,trigger?:HTMLElement,mode:'post'|'carousel'='carousel')=>open?.(media,group,photoProof,trigger,mode)??false;}
 export function PhotoGallery({sources,next=null,loadMore,inherit=false,children}:{sources:GallerySource[];next?:string|null;loadMore?:(cursor:string)=>Promise<GalleryPage>;inherit?:boolean;children:React.ReactNode}){
  const parent=useContext(Gallery);
  return inherit&&parent?<>{children}</>:<Group.Provider value={undefined}><GalleryController sources={sources} next={next} loadMore={loadMore}>{children}</GalleryController></Group.Provider>;
 }
 function GalleryController({sources,next,loadMore,children}:{sources:GallerySource[];next:string|null;loadMore?: (cursor:string)=>Promise<GalleryPage>;children:React.ReactNode}){
  const [selection,setSelection]=useState<{source:string;photo:GalleryPhoto;trigger?:HTMLElement;sources:GallerySource[];next:string|null}|null>(null);
+ const [fullscreen,setFullscreen]=useState<typeof selection>(null);
  const close=()=>setSelection(null);
 
- const open=(media:MediaPayload,source?:string,photoProof?:PhotoProof,trigger?:HTMLElement)=>{const id=source??sources[0]?.id;if(!id||!sources.some(row=>row.id===id))return false;setSelection({source:id,photo:{media,photoProof},trigger,sources:sources.find(s=>s.id===id)?.header?sources.filter(s=>s.id===id):[...sources],next:sources.find(s=>s.id===id)?.header?null:next});return true;};
- return <Gallery.Provider value={open}>{children}{selection&&<VerticalPhotoGallery initial={selection} loadMore={loadMore} onClose={close}/>}</Gallery.Provider>;
+ const open=(media:MediaPayload,source?:string,photoProof?:PhotoProof,trigger?:HTMLElement,mode:'post'|'carousel'='carousel')=>{const id=source??sources[0]?.id;if(!id||!sources.some(row=>row.id===id))return false;(mode==='post'?setSelection:setFullscreen)({source:id,photo:{media,photoProof},trigger,sources:sources.find(s=>s.id===id)?.header?sources.filter(s=>s.id===id):[...sources],next:sources.find(s=>s.id===id)?.header?null:next});return true;};
+ return <Gallery.Provider value={open}>{children}{selection&&<VerticalPhotoGallery initial={selection} loadMore={loadMore} onClose={close} onOpenPhoto={(photo,source,trigger)=>setFullscreen({...selection,photo,source,trigger})}/>} {fullscreen&&<FullscreenPhotoGallery key={fullscreen.photo.media.id} initial={fullscreen} loadMore={loadMore} onClose={()=>setFullscreen(null)}/>}</Gallery.Provider>;
 }
-export function GalleryImage({photo,onAvailability,...controls}:{photo:GalleryPhoto;onAvailability?:(available:boolean)=>void;inline?:boolean;returnFocus?:HTMLElement;onClose:()=>void;notice?:string}){
- const {ref,near}=useNearViewport<HTMLDivElement>(false,1,3);
+export function GalleryImage({photo,onAvailability,...controls}:{photo:GalleryPhoto;onAvailability?:(available:boolean)=>void;inline?:boolean;onOpen?:(trigger:HTMLElement)=>void;onPrevious?:()=>void;onNext?:()=>void;busy?:boolean;previousDisabled?:boolean;nextDisabled?:boolean;returnFocus?:HTMLElement;onClose:()=>void;notice?:string}){
+ const {ref,near:visible}=useNearViewport<HTMLDivElement>(false,1,3);const near=!controls.inline||visible;
  const vault=useVault(),scope=vault.member.id+':'+vault.device.id+':'+vault.keys.map(key=>key.getFingerprint()).sort().join(',');
  const priorScope=useRef(scope);useEffect(()=>{if(priorScope.current!==scope)controls.onClose();priorScope.current=scope;},[scope]);
  const [opened,setOpened]=useState<{id:string;url:string}|null>(null),[error,setError]=useState('');
