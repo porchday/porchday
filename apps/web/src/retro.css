@@ -2343,9 +2343,9 @@ body
 
 .action-feedback { scroll-margin-block: 1rem 7rem; }
 
-.photo-viewer-navigation { display:flex; align-items:center; justify-content:space-between; gap:1rem; padding:.5rem 1rem; flex-shrink:0; }
-.photo-viewer-navigation button { min-width:44px; min-height:44px; }
-.photo-viewer-navigation span { font-size:.875rem; text-align:center; }
+.photo-viewer-navigation { position: absolute; z-index: 2; top: 50%; left: 0; right: 0; transform: translateY(-50%); display: flex; align-items: center; justify-content: space-between; padding: 0 max(8px, env(safe-area-inset-right)) 0 max(8px, env(safe-area-inset-left)); pointer-events: none; }
+.photo-viewer-navigation button { min-width:44px; min-height:44px; pointer-events:auto; background: #171612b3; color: #fff; border: 1px solid #ffffff80; }
+.photo-viewer-notice { position: absolute; z-index: 2; top: max(68px, calc(env(safe-area-inset-top) + 56px)); left: 50%; transform: translateX(-50%); max-width: calc(100% - 32px); margin: 0; padding: 6px 10px; background: #171612d9; color: #fff; font-size: .875rem; text-align: center; pointer-events: none; }
 
 /* Static, locally hosted seasonal tiles keep the homemade profile feel. */
 .theme-christmas, .theme-choice.christmas, .avatar.christmas {
