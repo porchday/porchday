@@ -2,8 +2,6 @@ import { loginDestination } from "./routes";
 import React, { useEffect, useRef, useState } from "react";
 import { auth, post, localDate } from "./api";
 import { Logo, Icon, Button, Field, Alert, ActionFeedback, useAction, navigate } from "./ui";
-import { BackgroundControls } from "./BackgroundControls";
-import { ColorSchemeControls } from "./ColorSchemeControls";
 export function PublicHeader({ member = false }: { member?: boolean }) {
   return (
     <header className="public-header wrap">
@@ -38,8 +36,6 @@ export function PublicFooter({ member = false }: { member?: boolean }) {
         <a href="https://github.com/porchday/porchday/blob/main/LICENSE">Apache 2.0 license</a>
         <a href="/third-party-notices.txt">Open-source notices</a>
       </nav>}
-      <ColorSchemeControls />
-      <BackgroundControls />
     </footer>
   );
 }

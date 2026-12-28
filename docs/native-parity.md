@@ -402,6 +402,8 @@ Keyboard contrast follow-up verified: source `7e19e84` passed exact-source web/i
 
 ### Unified theme picker — November 30
 
+December 28 candidate: the shared hosted UI moves Colors and Theme from global footers into Settings → My profile → Display, using the existing preference stores and native appearance observer. Both native shells receive this shared UI change; no bridge changes are needed. Local web typecheck and visual verification passed; exact-source native CI and hosted deployment for this candidate remain pending. Tracked in #248 and PR #261.
+
 The shared iOS/macOS hosted UI uses one footer Theme picker: Clean is permanently available alongside the curated Christmas, Hanukkah and Winter set. Clean has neutral light/dark surfaces and branding. Retired browser choices fall back to Clean without rewriting stored data. Personal wallpaper, colors, heading style, section order and wall-background controls/rendering are removed; profile photos, cover photos and personal content remain. Legacy Swift profile views/editors also stop applying or modifying personal appearance. Existing encrypted appearance/background references survive unrelated edits, with no media deletion or reattachment. New profiles contain personal fields only.
 
 The native appearance observer now observes color-scheme changes as well as theme changes so Clean's light/dark root background updates the shell. Exact-source iOS simulator and macOS CI are required before production. Chromium/WebKit exercise all 16 theme/scheme/viewport combinations and retired profile appearance. Physical-device visual checks and signed binary distribution remain follow-ups under #248/#49/#114.

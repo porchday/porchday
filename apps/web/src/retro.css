@@ -2170,16 +2170,10 @@ body
 .public-footer {
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
 }
-.public-footer > .background-controls {
-  grid-column: 1 / -1;
-  border-top: 1px solid #d2c5b3;
-  padding-top: 12px;
-}
-.member-appearance-footer {
-  margin-top: 24px;
-  border-top: 1px solid #d2c5b3;
-  padding-top: 12px;
-}
+.display-settings { display: grid; gap: 24px; }
+.display-settings h2 { margin: 0; }
+.display-settings .background-controls { gap: 12px; }
+.display-settings .background-controls-label { flex-basis: 100%; font-weight: 600; }
 .background-controls {
   display: flex;
   flex-wrap: wrap;
