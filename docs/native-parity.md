@@ -429,3 +429,7 @@ Monitor scheduling release verified: source `77a85d9` passed exact-source full C
 Operator-only audit: a completed review of an already recovered incident produces one notice stating recovery and remaining follow-up, instead of a redundant later recovery notice. Reviews of active incidents retain the subsequent recovery notice. Security escalation, raw failure/SLO history, fallback deadlines, web/API and shared iOS/macOS behavior are unchanged. Existing native implementation and physical-device/distribution follow-up status remain unchanged. Exact-source full, iOS simulator and macOS gates remain required before installing the monitor release.
 
 Recovered-notice release verified: source `f7f76a0` passed exact-source full CI, iOS simulator/tests/launch, macOS, hosted readiness and ten production monitor journeys. [Release evidence](evidence/health-review-2026-12-25.md). Shared native implementation and physical-device/distribution follow-ups remain unchanged.
+
+## Media card actions and square photo grids — December 28
+
+The default iOS and macOS WKWebView shells share the photo/video card header overflow menu and square post photo-grid wrapper with the web UI (#257/#258). Existing owner, active-member and album-admin permissions, confirmation dialogs, reactions and comments are preserved. Menu dismissal and dialog focus restoration use the shared React implementation. No native bridge or new signed binary is needed. Exact-source native CI remains a release gate; physical-device visual acceptance is pending.

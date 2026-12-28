@@ -821,6 +821,7 @@ summary:focus-visible {
 }
 .post-photos {
   margin: 12px 0;
+  border-radius: 0;
 }
 .post-actions {
   padding: 9px 0;
