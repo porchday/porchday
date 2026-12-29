@@ -240,20 +240,21 @@ export function AuthPage({
                     ? "Verify your email"
                     : verificationState === "verified" ? "Email verified" : "Log in"}
           </h1>
-          {!done && <p>
-            {join
-              ? invitationContext
-                ? `You’re invited to Porchday—a little space for you and your people.${invitationContext.expiresAt ? ` Your invitation expires ${invitationExpiryLabel(invitationContext.expiresAt)}.` : " Let’s get your account set up."}`
-                : "A little space for you and your people. Open your invitation link or enter your code to get started."
-              : forgot
-                ? "We’ll email a reset link if there’s an eligible account. Your encryption recovery secret is separate."
-                : reset
-                  ? "Resetting your password won’t unlock your encrypted history or restore lost encryption keys."
-                  : verify
-                    ? "Open the verification link in your email to continue."
-                    : verificationState === "verified" ? "Log in to finish setup. If you opened this link on another device, you can return to the Porchday app to log in." : ""}
+          {!done && join && <>
+            <p className="signup-about">A little space for you and your people. No ads, algorithms, or influencers. Non-profit. <a href="https://github.com/porchday/porchday" target="_blank" rel="noreferrer">Open source</a> under the <a href="https://github.com/porchday/porchday/blob/main/LICENSE" target="_blank" rel="noreferrer">Apache 2.0 license</a>.</p>
+            <p className="signup-invitation">{invitationContext
+              ? `You’re invited to Porchday.${invitationContext.expiresAt ? ` Your invitation expires ${invitationExpiryLabel(invitationContext.expiresAt)}.` : " Let’s get your account set up."}`
+              : "Open your invitation link or enter your code to get started."}</p>
+          </>}
+          {!done && !join && <p>
+            {forgot
+              ? "We’ll email a reset link if there’s an eligible account. Your encryption recovery secret is separate."
+              : reset
+                ? "Resetting your password won’t unlock your encrypted history or restore lost encryption keys."
+                : verify
+                  ? "Open the verification link in your email to continue."
+                  : verificationState === "verified" ? "Log in to finish setup. If you opened this link on another device, you can return to the Porchday app to log in." : ""}
           </p>}
-          {!done && join && <p className="signup-about">No ads, algorithms, or influencers. Non-profit. <a href="https://github.com/porchday/porchday" target="_blank" rel="noreferrer">Open source</a> under the <a href="https://github.com/porchday/porchday/blob/main/LICENSE" target="_blank" rel="noreferrer">Apache 2.0 license</a>.</p>}
           {done ? (
             <div className="form-success">
               <Icon name="mail" size={35} />
