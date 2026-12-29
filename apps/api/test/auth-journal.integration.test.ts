@@ -218,6 +218,23 @@ suite("Authenticated account privacy journal boundary", () => {
     vi.restoreAllMocks();
     await owner?.end();
   });
+  it("prefills invitation email only for an active unused invitation", async () => {
+    for (const state of ['active','expired','revoked','consumed']) {
+      const token=crypto.randomUUID()+crypto.randomUUID();
+      await owner.query(`INSERT INTO public.pilot_invitations(token_hash,email,expires_at,revoked_at,consumed_user)
+        VALUES($1,'invited@example.test',now()+CASE WHEN $2='expired' THEN interval '-1 hour' ELSE interval '1 hour' END,
+        CASE WHEN $2='revoked' THEN now() ELSE NULL END,CASE WHEN $2='consumed' THEN $3 ELSE NULL END)`,[await hashToken(token),state,crypto.randomUUID()]);
+      const response=(await call('invitation-policy',{inviteCode:token,details:true})).response;
+      expect(response.headers.get('cache-control')).toBe('no-store');
+      expect(response.status).toBe(state==='active'?200:403);
+      const body=await response.json();
+      if(state==='active'){
+        expect(body.email).toBe('invited@example.test');
+        expect(await(await call('invitation-policy',{inviteCode:token})).response.json()).toEqual({accepted:true});
+      }else expect(body.email).toBeUndefined();
+    }
+  });
+
   it("shows browser verification results only after confirmed verification and handles repeat/invalid links", async () => {
     const p = await person();
     await owner.query('UPDATE public.auth_user SET "emailVerified"=false WHERE id=$1', [p.id]);

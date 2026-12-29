@@ -52,7 +52,10 @@ it('does not accept token-bearing GET URLs', async () => {
   expect(db.query).not.toHaveBeenCalled();
 });
 
-it('returns connection/history context only when requested, with no recipient identity', async () => {
-  db.query.mockReset().mockResolvedValueOnce({ rows: [{ count: 1 }] }).mockResolvedValue({rowCount:1,rows:[{connection_kind:'family',connection_history:'future',expires_at:'2026-12-01T00:00:00Z'}]});
-  expect(await (await request({inviteCode:token,details:true})).json()).toEqual({accepted:true,kind:'family',history:'future',expiresAt:'2026-12-01T00:00:00Z'});
+it('returns the invited email only with requested details for a valid token', async () => {
+  db.query.mockReset().mockResolvedValueOnce({ rows: [{ count: 1 }] }).mockResolvedValue({rowCount:1,rows:[{email:'synthetic@example.test',connection_kind:'family',connection_history:'future',expires_at:'2026-12-01T00:00:00Z'}]});
+  const response=await request({inviteCode:token,details:true});
+  expect(response.headers.get('cache-control')).toBe('no-store');
+  expect(await response.json()).toEqual({accepted:true,email:'synthetic@example.test',kind:'family',history:'future',expiresAt:'2026-12-01T00:00:00Z'});
+  expect(db.query.mock.calls[1][0]).toContain('revoked_at IS NULL');
 });

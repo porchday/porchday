@@ -15,7 +15,7 @@ for(const [engine,driver] of Object.entries({chromium,webkit})){
    assert.equal(url.origin,'https://porchday.org');
    if(url.pathname.startsWith('/api/')){
     let body={},status=200;
-    if(url.pathname==='/api/auth/invitation-policy'){if(req.postDataJSON().inviteCode==='synthetic-invitation-for-browser-test')body={accepted:true,kind:'family',history:'future',expiresAt:'2026-12-01T19:42:18Z'};else{status=403;body={error:{code:'INVALID_INVITATION'}};}}
+    if(url.pathname==='/api/auth/invitation-policy'){if(req.postDataJSON().inviteCode==='synthetic-invitation-for-browser-test')body={accepted:true,email:'synthetic@example.test',kind:'family',history:'future',expiresAt:'2026-12-01T19:42:18Z'};else{status=403;body={error:{code:'INVALID_INVITATION'}};}}
     else if(url.pathname==='/api/auth/verification-result')body={state:result};
     else if(url.pathname==='/api/auth/sign-up/email'){signups++;assert.equal(req.postDataJSON().email,'synthetic@example.test');}
     else if(url.pathname==='/api/auth/send-verification-email')resends++;
@@ -39,7 +39,8 @@ for(const [engine,driver] of Object.entries({chromium,webkit})){
   assert.match(await page.locator('.auth-card > p').innerText(),/Dec 1, 2026(?:,| at) 11:30 AM/);
   assert.equal(await page.getByLabel('Invitation code',{exact:true}).count(),0);
   assert.equal(await page.getByText('Use a different invitation code').count(),0);
-  await page.getByLabel('Email address',{exact:true}).fill('synthetic@example.test');
+  assert.equal(await page.getByLabel('Email address',{exact:true}).inputValue(),'synthetic@example.test');
+  assert.equal(await page.getByLabel('Email address',{exact:true}).getAttribute('readonly'),'');
   await page.getByLabel('Your handle',{exact:true}).fill('synthetic');
   await page.getByLabel('Password',{exact:true}).fill('synthetic-only-password');
   await page.getByLabel('I am at least 18 years old.').check();

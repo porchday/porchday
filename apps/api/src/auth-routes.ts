@@ -367,14 +367,15 @@ authRoutes.all("/*", async (c) => {
       return c.json(await readMfaPolicy(physicalPool,session.user.id));
     }
     if (path === "invitation-policy") {
+      c.header("Cache-Control", "no-store");
       const token = incoming.inviteCode;
       if (typeof token !== "string" || !/^[A-Za-z0-9_-]{24,128}$/.test(token)) reject("INVALID_INVITATION", 403);
       const invitation = await physicalPool.query(
-        "SELECT connection_kind,connection_history,expires_at FROM public.pilot_invitations WHERE token_hash=$1 AND consumed_user IS NULL AND expires_at>now()",
+        "SELECT email,connection_kind,connection_history,expires_at FROM public.pilot_invitations WHERE token_hash=$1 AND consumed_user IS NULL AND expires_at>now() AND revoked_at IS NULL",
         [await hashToken(token)],
       );
       if (!invitation.rowCount) reject("INVALID_INVITATION", 403);
-      return c.json({ accepted: true, ...(incoming.details === true ? {kind: invitation.rows[0].connection_kind, history: invitation.rows[0].connection_history, expiresAt: invitation.rows[0].expires_at} : {}) });
+      return c.json({ accepted: true, ...(incoming.details === true ? {email: invitation.rows[0].email, kind: invitation.rows[0].connection_kind, history: invitation.rows[0].connection_history, expiresAt: invitation.rows[0].expires_at} : {}) });
     }
     const proof = sensitive(path)
       ? await measureJournalPhase(logoutTiming,'initial_authorization',()=>authorize(c, physicalPool, path, incoming))

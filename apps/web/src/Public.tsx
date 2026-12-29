@@ -103,7 +103,7 @@ export function AuthPage({
   const [factorCode, setFactorCode] = useState("");
   const [backupCode, setBackupCode] = useState(false);
   const action = useAction();
-  const [invitationContext, setInvitationContext] = useState<{kind?: string; history?: string; expiresAt?: string} | null>(null);
+  const [invitationContext, setInvitationContext] = useState<{email?: string; kind?: string; history?: string; expiresAt?: string} | null>(null);
   const [invitationError, setInvitationError] = useState("");
   const [verificationState, setVerificationState] = useState<string | null>(null);
   const [resendAt, setResendAt] = useState(0);
@@ -115,11 +115,13 @@ export function AuthPage({
   }, [resendAt]);
   useEffect(() => {
     setInvitationContext(null); setInvitationError("");
-    if (mode !== "join" || !invite) return;
+    if (mode !== "join") return;
+    setEmail("");
+    if (!invite) return;
     let active = true;
     const timer = setTimeout(() => {
       auth("invitation-policy", {inviteCode: invite, details: true}).then(result => {
-        if (active) setInvitationContext(result);
+        if (active) { setInvitationContext(result); if (result.email) setEmail(result.email); }
       }).catch(() => { if (active) setInvitationError("We couldn’t confirm this invitation. Check the link or code in your invitation email. If you already created your account, log in or resend verification instead."); });
     }, 400);
     return () => { active = false; clearTimeout(timer); };
@@ -321,7 +323,7 @@ export function AuthPage({
               {!reset && !secondFactor && (
                 <Field
                   label="Email address"
-                  help={join ? "Use the email address your invitation was sent to." : undefined}
+                  readOnly={join && !!invitationContext?.email}
                   type="email"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
@@ -345,10 +347,9 @@ export function AuthPage({
                   />
                   <Alert>{invitationError}</Alert>
                   {!invitationContext && <Field label="Invitation code" value={invite} onChange={e => setInvite(e.target.value.trim())} autoComplete="off" required />}
-                  <p className="invitation-context">{invitationContext ? invitationContext.kind
-                    ? `Verifying your email connects you to your inviter as ${invitationContext.kind === "family" ? "Family" : "Friends"}. Your inviter shares ${invitationContext.history === "future" ? "only new posts and photos after you connect" : "earlier and future posts and photos for that audience"}. Your own sharing starts with full history for this connection. You can change your sharing choice or label, or disconnect later.`
-                    : "You can choose who to connect with once you’re signed in."
-                    : "If your invitation includes a Friend or Family connection, verifying your email creates it automatically. Your invitation email explains your inviter’s history choice. Your own sharing starts with full history; you can change it or disconnect later."}</p>
+                  {invitationContext?.kind && <p className="invitation-context">
+                    {`Verifying your email connects you to your inviter as ${invitationContext.kind === "family" ? "Family" : "Friends"}. Your inviter shares ${invitationContext.history === "future" ? "only new posts and photos after you connect" : "earlier and future posts and photos for that audience"}. Your own sharing starts with full history for this connection. You can change your sharing choice or label, or disconnect later.`}
+                  </p>}
                 </>
               )}
               {!forgot && !verify && !secondFactor && (
@@ -364,7 +365,7 @@ export function AuthPage({
                   onChange={(e) => setPassword(e.target.value)}
                   help={
                     join || reset
-                      ? "Use a unique passphrase of at least 12 characters."
+                      ? "Use 12–128 characters."
                       : undefined
                   }
                   required
