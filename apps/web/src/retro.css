@@ -2544,3 +2544,8 @@ body
 /* Shared compact supporting copy: 11px at the default root size. */
 .small-copy { font-size: calc(1rem * 11 / 14); line-height: 1.5; }
 .auth-layout.auth-simple .auth-card .small-copy { font-size: calc(1rem * 11 / 14); }
+
+/* The card gap supplies auth form spacing; avoid adding the legacy top margin. */
+.auth-layout.auth-simple .auth-card form { margin-top: 0; }
+.auth-layout.auth-simple .field input[aria-invalid="true"] { border: 2px solid #b63b36; }
+.auth-layout.auth-simple .field-error { color: #b63b36; font-size: 1rem; line-height: 1.5; }

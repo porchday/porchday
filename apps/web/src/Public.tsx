@@ -235,7 +235,7 @@ export function AuthPage({
             {join
               ? invitationContext
                 ? `You’re invited to Porchday—a little space for you and your people.${invitationContext.expiresAt ? ` Your invitation expires ${invitationExpiryLabel(invitationContext.expiresAt)}.` : " Let’s get your account set up."}`
-                : "A little space for you and your people. Let’s get your account set up."
+                : "A little space for you and your people."
               : forgot
                 ? "We’ll email a reset link if there’s an eligible account. Your encryption recovery secret is separate."
                 : reset
@@ -323,8 +323,7 @@ export function AuthPage({
                 )
               )}
               {join && !invitationContext && <>
-                <Alert>{invitationError}</Alert>
-                <Field label="Invitation code" value={invite} onChange={e => setInvite(e.target.value.trim())} autoComplete="off" required />
+                <Field label="Invitation code" error={invitationError} value={invite} onChange={e => setInvite(e.target.value.trim())} autoComplete="off" required />
                 {!invitationError && <p role="status">{invite ? "Checking your invitation…" : "Open your invitation link or enter its code to get started."}</p>}
               </>}
               {!reset && !secondFactor && (!join || !!invitationContext) && (

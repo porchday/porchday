@@ -225,22 +225,25 @@ export function ActionFeedback({error,notice}:{error?:string;notice?:string}) {
 export function Field({
   label,
   help,
+  error,
   id: providedId,
   "aria-describedby": describedBy,
   ...props
 }: React.InputHTMLAttributes<HTMLInputElement> & {
   label: string;
   help?: string;
+  error?: string;
 }) {
   const generatedId = React.useId();
   const id = providedId || generatedId;
-  const description = [describedBy, help ? `${id}-help` : undefined]
+  const description = [describedBy, help ? `${id}-help` : undefined, error ? `${id}-error` : undefined]
     .filter(Boolean).join(" ") || undefined;
   return (
     <div className="field">
       <label htmlFor={id}>{label}</label>
-      <input {...props} id={id} aria-describedby={description} />
+      <input {...props} id={id} aria-invalid={error ? true : props["aria-invalid"]} aria-describedby={description} />
       {help && <small id={`${id}-help`}>{help}</small>}
+      {error && <span className="field-error" id={`${id}-error`} role="alert">{error}</span>}
     </div>
   );
 }

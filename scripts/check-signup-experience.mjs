@@ -33,6 +33,9 @@ for(const [engine,driver] of Object.entries({chromium,webkit})){
   await page.getByLabel('Invitation code',{exact:true}).fill('synthetic-invalid-invitation-for-test');
   await page.getByRole('alert').filter({hasText:'confirm this invitation'}).waitFor();
   assert.equal(await page.getByLabel('Invitation code',{exact:true}).count(),1);
+  assert.equal(await page.getByLabel('Invitation code',{exact:true}).getAttribute('aria-invalid'),'true');
+  assert.equal(await page.getByText(/Let’s get your account set up/).count(),0);
+  assert.equal(await page.locator('.auth-card form').evaluate(el=>getComputedStyle(el).marginTop),'0px');
   for(const label of ['Email address','Your handle','Password'])assert.equal(await page.getByLabel(label,{exact:true}).count(),0);
   assert.equal(await page.getByRole('button',{name:'Create my account'}).count(),0);
   await page.goto('https://porchday.org/join#invite=synthetic-invitation-for-browser-test');
