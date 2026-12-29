@@ -524,7 +524,8 @@ authRoutes.all("/*", async (c) => {
             });
           }
 
-          const auth = createAuth(c.env, pool, signupId, true);
+          let provisionError: unknown;
+          const auth = createAuth(c.env, pool, signupId, true, true, error => { provisionError = error; });
           if(path==='confirm-password'){
             if(!checked?.sessionId||incoming.memberId!==checked.memberId)reject('UNAUTHORIZED',401);
             if(typeof incoming.password!=='string'||incoming.password.length<1||incoming.password.length>128)reject('INVALID_PASSWORD');
@@ -556,6 +557,9 @@ authRoutes.all("/*", async (c) => {
             if(policy.required&&!policy.enabled)enrollmentSessions=(await pool.query('SELECT id FROM public.auth_session WHERE "userId"=$1',[checked.memberId])).rows.map(r=>r.id);
           }
           const response = await auth.handler(request);
+          // Better Auth can turn hook failures into a response; preserve the database
+          // error so the outer transaction rolls back before returning a field error.
+          if (provisionError) throw provisionError;
           if(response.ok&&enrollmentSessions.length&&checked?.memberId){
             const policy=await readMfaPolicy(pool,checked.memberId);
             if(policy.enabled)await pool.query('DELETE FROM public.auth_session WHERE "userId"=$1 AND id=ANY($2::text[])',[checked.memberId,enrollmentSessions]);
@@ -689,7 +693,13 @@ authRoutes.all("/*", async (c) => {
     }
     return response;
   } catch (error) {
-    if (error instanceof ConfirmedTransactionRollback) error = error.originalError;
+    if (error instanceof ConfirmedTransactionRollback) {
+      error = error.originalError;
+      const dbError = error as {code?: string; constraint?: string};
+      if (path === "sign-up/email" && dbError?.code === "23505" &&
+          ["profiles_handle_key", "pilot_invitation_handle"].includes(dbError.constraint || ""))
+        return c.json({error: {code: "HANDLE_TAKEN", message: "That handle is already taken. Try another."}}, 409);
+    }
     if (browserVerification)
       return verificationRedirect(c, error instanceof AuthRejection ? error.code === "LINK_ALREADY_USED" ? "used" : error.code === "LINK_EXPIRED" ? "expired" : error.code === "RATE_LIMIT" ? "unavailable" : "invalid" : "unavailable");
     if (error instanceof AuthRejection)

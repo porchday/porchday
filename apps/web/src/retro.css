@@ -2557,3 +2557,7 @@ body
   mask-size: 66.5px 66.5px;
   mask-position: -13.64px center;
 }
+
+.field-input-prefixed { position: relative; }
+.field-input-prefixed > span { position: absolute; inset-inline-start: 12px; top: 50%; transform: translateY(-50%); pointer-events: none; }
+.field-input-prefixed > input { width: 100%; padding-inline-start: 32px; }

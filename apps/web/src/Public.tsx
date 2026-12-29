@@ -1,6 +1,6 @@
 import { loginDestination } from "./routes";
 import React, { useEffect, useRef, useState } from "react";
-import { auth, post, localDate, displayTimeZone } from "./api";
+import { ApiError, auth, post, localDate, displayTimeZone } from "./api";
 import { Logo, Icon, Button, Field, Alert, ActionFeedback, useAction, navigate } from "./ui";
 function invitationExpiryLabel(value: string) {
   const date = new Date(value);
@@ -81,6 +81,7 @@ export function AuthPage({
   const [email, setEmail] = useState(() => { try { return sessionStorage.getItem("porchday.signup-email") || ""; } catch { return ""; } });
   const [password, setPassword] = useState("");
   const [handle, setHandle] = useState("");
+  const [handleError, setHandleError] = useState("");
   const [invite, setInvite] = useState(() =>
     new URLSearchParams((location.hash || "").slice(1)).get("invite") ||
     query.get("invite") || "",
@@ -164,7 +165,8 @@ export function AuthPage({
         );
       } else if (join) {
         if (!invitationContext) return;
-        await auth("sign-up/email", {
+        setHandleError("");
+        try { await auth("sign-up/email", {
           email,
           password,
           name: handle,
@@ -174,6 +176,13 @@ export function AuthPage({
           acceptedRules: rules,
           callbackURL: `${location.origin}/login?verified=1`,
         });
+        } catch (error) {
+          if (error instanceof ApiError && error.code === "HANDLE_TAKEN") {
+            setHandleError("That handle is already taken. Try another.");
+            return;
+          }
+          throw error;
+        }
         rememberEmail(); setPassword(""); setResendAt(Date.now() + 60_000); setNow(Date.now());
         setDone(true);
       } else if (forgot) {
@@ -342,9 +351,11 @@ export function AuthPage({
                 <>
                   <Field
                     label="Your handle"
+                    prefix="@"
+                    error={handleError}
                     help="Your public username. Use 3–24 letters, numbers, or underscores."
                     value={handle}
-                    onChange={(e) => setHandle(e.target.value.toLowerCase())}
+                    onChange={(e) => { setHandle(e.target.value.toLowerCase()); setHandleError(""); }}
                     pattern="[a-z0-9_]{3,24}"
                     minLength={3}
                     maxLength={24}

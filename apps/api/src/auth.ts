@@ -9,7 +9,7 @@ import { sendAccountEmail } from './email';
 import {enqueueAccountEmail} from './email-outbox';
 import {trackPool} from './connection-metrics';
 
-export function createAuth(env: Env, pool: Pool, signupId?: string, inTransaction=false, validateSchema=true) {
+export function createAuth(env: Env, pool: Pool, signupId?: string, inTransaction=false, validateSchema=true, onProvisionError?: (error: unknown) => void) {
   const accountEmail=(memberId:string,to:string,subject:string,text:string)=>inTransaction
     ? enqueueAccountEmail(env,pool,memberId,to,subject,text)
     : sendAccountEmail(env,to,subject,text);
@@ -65,7 +65,9 @@ export function createAuth(env: Env, pool: Pool, signupId?: string, inTransactio
       }, after: async user => {
         const invitation = await pool.query('SELECT handle FROM public.pilot_invitations WHERE consumed_user=$1',[user.id]);
         if (!invitation.rows[0]?.handle) throw new Error('INVITATION_REQUIRED');
-        await pool.query('SELECT app.auth_provision_member($1::uuid,$2::text)',[user.id,invitation.rows[0].handle]);
+        try {
+          await pool.query('SELECT app.auth_provision_member($1::uuid,$2::text)',[user.id,invitation.rows[0].handle]);
+        } catch (error) { onProvisionError?.(error); throw error; }
       } } },
     },
   });

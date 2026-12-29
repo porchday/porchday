@@ -226,6 +226,7 @@ export function Field({
   label,
   help,
   error,
+  prefix,
   id: providedId,
   "aria-describedby": describedBy,
   ...props
@@ -233,6 +234,7 @@ export function Field({
   label: string;
   help?: string;
   error?: string;
+  prefix?: string;
 }) {
   const generatedId = React.useId();
   const id = providedId || generatedId;
@@ -241,7 +243,8 @@ export function Field({
   return (
     <div className="field">
       <label htmlFor={id}>{label}</label>
-      <input {...props} id={id} aria-invalid={error ? true : props["aria-invalid"]} aria-describedby={description} />
+      {prefix ? <div className="field-input-prefixed"><span aria-hidden="true">{prefix}</span><input {...props} id={id} aria-invalid={error ? true : props["aria-invalid"]} aria-describedby={description} /></div>
+        : <input {...props} id={id} aria-invalid={error ? true : props["aria-invalid"]} aria-describedby={description} />}
       {help && <small id={`${id}-help`}>{help}</small>}
       {error && <span className="field-error" id={`${id}-error`} role="alert">{error}</span>}
     </div>

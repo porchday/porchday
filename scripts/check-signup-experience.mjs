@@ -17,7 +17,7 @@ for(const [engine,driver] of Object.entries({chromium,webkit})){
     let body={},status=200;
     if(url.pathname==='/api/auth/invitation-policy'){if(req.postDataJSON().inviteCode==='synthetic-invitation-for-browser-test')body={accepted:true,email:'synthetic@example.test',kind:'family',history:'future',expiresAt:'2026-12-01T19:42:18Z'};else{status=403;body={error:{code:'INVALID_INVITATION'}};}}
     else if(url.pathname==='/api/auth/verification-result')body={state:result};
-    else if(url.pathname==='/api/auth/sign-up/email'){signups++;assert.equal(req.postDataJSON().email,'synthetic@example.test');}
+    else if(url.pathname==='/api/auth/sign-up/email'){signups++;assert.equal(req.postDataJSON().email,'synthetic@example.test');if(req.postDataJSON().handle==='taken'){status=409;body={error:{code:'HANDLE_TAKEN'}};}}
     else if(url.pathname==='/api/auth/send-verification-email')resends++;
     else status=401;
     return route.fulfill({status,contentType:'application/json',body:JSON.stringify(body)});
@@ -50,6 +50,12 @@ for(const [engine,driver] of Object.entries({chromium,webkit})){
   await page.getByLabel('Password',{exact:true}).fill('synthetic-only-password');
   await page.getByLabel('I am at least 18 years old.').check();
   await page.getByRole('checkbox').nth(1).check();
+  await page.getByLabel('Your handle',{exact:true}).fill('taken');
+  assert.equal(await page.locator('.field-input-prefixed > span').innerText(),'@');
+  await page.getByRole('button',{name:'Create my account'}).click();
+  await page.getByRole('alert').filter({hasText:'That handle is already taken'}).waitFor();
+  assert.equal(await page.getByLabel('Your handle',{exact:true}).getAttribute('aria-invalid'),'true');
+  await page.getByLabel('Your handle',{exact:true}).fill('synthetic');
   await page.getByRole('button',{name:'Create my account'}).click();
   await page.getByRole('heading',{name:'Check your email.',exact:true}).waitFor();
   assert.match(await page.locator('main').innerText(),/synthetic@example.test/);
@@ -75,7 +81,7 @@ for(const [engine,driver] of Object.entries({chromium,webkit})){
   await page.evaluate(()=>document.documentElement.style.fontSize='');
 
   assert(await page.getByRole('button',{name:/Resend available/}).isDisabled());
-  assert.equal(signups,1);assert.equal(resends,0);
+  assert.equal(signups,2);assert.equal(resends,0);
   await page.getByRole('link',{name:'I’ve verified my email — log in'}).click();
   assert.equal(await page.getByLabel('Email address',{exact:true}).inputValue(),'synthetic@example.test');
   result='verified';await page.goto('https://porchday.org/login?verification=1');
