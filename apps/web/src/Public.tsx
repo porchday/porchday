@@ -228,7 +228,6 @@ export function AuthPage({
       <PublicHeader authPage />
       <main id="main-content" tabIndex={-1} className={`auth-layout wrap auth-simple${join ? " auth-join" : ""}`}>
         <section className="auth-card">
-          {mode === "login" && <Tagline />}
           <h1 ref={done ? successHeading : undefined} tabIndex={done ? -1 : undefined}>
             {done ? reset ? "Password updated." : "Check your email." : join
               ? "Welcome to Porchday"
@@ -246,7 +245,8 @@ export function AuthPage({
               ? `You’re invited to Porchday.${invitationContext.expiresAt ? ` Your invitation expires ${invitationExpiryLabel(invitationContext.expiresAt)}.` : " Let’s get your account set up."}`
               : "Open your invitation link or enter your code to get started."}</p>
           </>}
-          {!done && !join && <p>
+          {mode === "login" && !done && <Tagline />}
+          {!done && !join && (forgot || reset || verify || verificationState === "verified") && <p>
             {forgot
               ? "We’ll email a reset link if there’s an eligible account. Your encryption recovery secret is separate."
               : reset
@@ -452,12 +452,14 @@ export function AuthPage({
                 Have an invitation? <a href="/join">Join Porchday</a>
               </span>
             )}
-            {!join && <a href="/verify">Resend email verification</a>}
-            <a href="/stolen-account">My account was stolen</a>
+            {join ? <a href="/stolen-account">My account was stolen</a> : <div className="auth-secondary-links">
+              <a href="/verify">Resend email verification</a>
+              <span aria-hidden="true">·</span>
+              <a href="/stolen-account">My account was stolen</a>
+            </div>}
           </div>}
         </section>
       </main>
-      {!join && <PublicFooter />}
     </>
   );
 }

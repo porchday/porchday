@@ -2329,9 +2329,6 @@ body
 .porchday-tagline a { font-weight: normal; }
 .auth-simple .auth-card:has(.porchday-tagline) { min-width: 0; }
 
-.auth-layout.auth-simple:has(.porchday-tagline) { max-width: 1000px; }
-.auth-card:has(.porchday-tagline) form { max-width: 480px; margin-inline: auto; }
-.auth-card:has(.porchday-tagline) > h1 { text-align: center; }
 
 .feed-photo-card { padding-bottom: 16px; }
 
@@ -2572,4 +2569,17 @@ body
 }
 .auth-layout.auth-simple .field input[aria-invalid="true"]:focus-visible {
   outline-color: var(--auth-error);
+}
+
+/* Every authentication step uses the same fluid card and full-width fields. */
+.auth-layout.auth-simple { width: 100%; max-width: 560px; margin-inline: auto; }
+.auth-layout.auth-simple .auth-card { width: 100%; min-width: 0; }
+.auth-layout.auth-simple .auth-card form { width: 100%; min-width: 0; max-width: none; margin-inline: 0; }
+.auth-layout.auth-simple .auth-card .field input { width: 100%; min-width: 0; }
+.auth-layout.auth-simple .auth-bottom { margin-top: 0; }
+.auth-secondary-links { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 8px; }
+.auth-secondary-links a { white-space: nowrap; }
+@media (max-width: 480px) {
+  .auth-secondary-links { flex-direction: column; }
+  .auth-secondary-links > span { display: none; }
 }
