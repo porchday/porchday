@@ -27,8 +27,10 @@ Tracking: #264 and #228. No production rollout is represented by this decision.
 
 ## Interactive UI candidate
 
-`apps/web/src/MfaEnrollment.tsx` implements the passkey-first chooser, directly visible authenticator alternative, same-phone authenticator setup, cancellation/errors and a separate Sign out action. It accepts an enrollment service; it is deliberately not wired to the production account gate before the server implementations exist. Verification adapters must resolve only after successful server verification.
+`apps/web/src/MfaEnrollment.tsx` implements the passkey-first chooser, directly visible authenticator alternative, same-phone authenticator setup, cancellation/errors and a separate Sign out action. It accepts an enrollment service. `RequiredMfaSetup` now connects the mandatory account gate to the existing real authenticator endpoints and checks server status after verification. It hides sign-in passkeys until that server implementation exists. Verification adapters must resolve only after successful server verification.
 
 Run `node scripts/preview-mfa-enrollment.mjs` from the repository root with Node 24 to open the isolated UI preview at `http://localhost:5182/`. It simulates enrollment and sign-out, creates no passkeys and changes no real account. The synthetic verification code is `123456`. This is visual/interaction evidence only, not live WebAuthn interoperability evidence.
 
 Validation: current focused Chromium/WebKit tests cover cancelled passkey setup, rejected authenticator codes, successful enrollment, sign-out without completion, absence of SMS/skip, unavailable passkeys and 200% text resizing. Real sign-in passkey integration remains outstanding.
+
+Local real-authenticator trial: use the actual app at port 5181; port 5182 remains simulation only. The existing library still requires password confirmation and recent authentication. Four focused Chromium/WebKit tests and the web build passed for the adapter/UI changes; account enrollment by the owner, real-device acceptance and production deployment remain pending. The password-backed encryption and optional recovery-nudge redesign is still separate unfinished work.

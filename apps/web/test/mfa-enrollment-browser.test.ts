@@ -47,7 +47,7 @@ const browser=await(engine==='chromium'?chromium:webkit).launch();try{
  await page.goto(origin+'/?noPasskey');
  expect(await page.getByRole('button',{name:'Create a passkey'}).count()).toBe(0);
  expect(await page.getByRole('button',{name:'Send me a text message instead'}).count()).toBe(0);
- expect(await page.getByRole('button',{name:'Use an authenticator app instead'}).isVisible()).toBe(true);
+ expect(await page.getByRole('button',{name:'Use an authenticator app'}).isVisible()).toBe(true);
  await page.reload();await page.evaluate(()=>document.documentElement.style.fontSize='28px');
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
 }finally{await browser.close()}

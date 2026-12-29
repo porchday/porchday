@@ -1,4 +1,4 @@
-import {MfaSettings} from './AccountSecurity';
+import {RequiredMfaSetup} from './RequiredMfaSetup';
 import {navigateAfterSaves} from "./ui";
 import type {PublishedPost} from "./Social";
 import {startAutomaticUpdates} from "./automatic-updates";
@@ -234,10 +234,7 @@ function App() {
     ) : restricted ? (
       <Appeals onLogout={signOut} />
     ) : mfaRequired ? (
-      <main className="narrow-page form-stack"><Logo />
-        <MfaSettings required onEnabled={session} />
-        <Button variant="quiet" onClick={signOut}>Sign out</Button>
-      </main>
+      <RequiredMfaSetup onComplete={session} onSignOut={signOut} />
     ) : !member ? (
       <>
         <AuthPage

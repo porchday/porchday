@@ -79,7 +79,7 @@ export function MfaEnrollment({ service, onComplete, onSignOut }: {
             await complete();
           })}>Create a passkey</Button>
         </div>}
-        {service.authenticator && <Button variant="outline" disabled={action.busy} onClick={() => choose("authenticator")}>Use an authenticator app instead</Button>}
+        {service.authenticator && <Button variant="outline" disabled={action.busy} onClick={() => choose("authenticator")}>{service.passkey ? "Use an authenticator app instead" : "Use an authenticator app"}</Button>}
         {!service.passkey && !service.authenticator && <p>Setup is temporarily unavailable. Try again later.</p>}
       </div>
     </> : <form className="form-stack" onSubmit={e => {
@@ -88,7 +88,7 @@ export function MfaEnrollment({ service, onComplete, onSignOut }: {
       else void run(async () => { await service.verifyAuthenticator(code); await complete(); });
     }}>
       {!uri ? <>
-        <p>Add Porchday to the authenticator app on this phone.</p>
+        <p>Add Porchday to your authenticator app.</p>
         {service.authenticatorRequiresPassword && <Field label="Confirm your password" type="password" autoComplete="current-password" value={password} onChange={e => setPassword(e.target.value)} required disabled={action.busy} />}
         <Button variant="primary" busy={action.busy}>Get setup key</Button>
       </> : <>
