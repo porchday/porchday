@@ -85,7 +85,7 @@ export class ApiError extends Error {
           ALBUM_AUDIENCE_BLOCKED: "A blocked person is still in this album. Resolve its membership before sharing again.",
           ALBUM_MEMBER_LIMIT: "An album can include up to 300 people.",
           RECENT_AUTH_REQUIRED:
-            "For this security-sensitive action, sign out and sign in again, then return here. Your draft remains until you leave.",
+            "Sign out and sign in again, then try again.",
           AUDIENCE_CHANGED:
             "Your sharing audience changed. Review the audience and submit again to encrypt for the current recipients.",
           CONNECTION_LIMIT:
