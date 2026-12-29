@@ -2497,3 +2497,49 @@ body
   background: transparent;
   box-shadow: none;
 }
+
+/* Auth type/spacing baseline: root is 14px; rem sizes also honor text scaling. */
+.auth-layout.auth-simple {
+  --auth-body-size: calc(1rem * 8 / 7);
+  --auth-support-size: 1rem;
+  padding: 24px 16px;
+  background: transparent;
+  border: 0;
+}
+.auth-layout.auth-simple .auth-card {
+  padding: 24px;
+  display: grid;
+  gap: 24px;
+  font-size: var(--auth-body-size);
+  line-height: 1.5;
+}
+.auth-layout.auth-simple .auth-card > :is(h1, p) { margin: 0; }
+.auth-layout.auth-simple .auth-card :is(p, input, select, textarea, button, .button, summary, .field-label) {
+  font-size: var(--auth-body-size);
+  line-height: 1.5;
+}
+.auth-layout.auth-simple .auth-card :is(small, .small-copy, .field > small, .check-field, .auth-bottom, .auth-bottom a, .forgot-link) {
+  font-size: var(--auth-support-size);
+  line-height: 1.5;
+}
+.auth-layout.auth-simple .auth-card .field { font-size: var(--auth-support-size); }
+.auth-layout.auth-simple .form-success {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 16px;
+  padding: 0;
+  text-align: left;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.auth-layout.auth-simple .form-success > :is(p, svg, .button, details) { margin: 0; }
+.auth-layout.auth-simple .form-success > .button { align-self: flex-start; }
+.auth-layout.auth-simple .form-success .button { white-space: normal; }
+.auth-layout.auth-simple .verification-help > p { margin: 8px 0 0; }
+@media (max-width: 480px) {
+  .auth-layout.auth-simple .auth-card { padding: 16px; }
+}
+
+/* Shared supporting copy must never be forced below the root text size. */
+.small-copy { font-size: 1rem; line-height: 1.5; }

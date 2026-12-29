@@ -139,8 +139,9 @@ struct LoginView: View {
                 Section { VStack(alignment: .leading, spacing: 12) { Image("PorchdayMark").resizable().frame(width: 64, height: 64).accessibilityHidden(true); Text("Porchday").font(.largeTitle.bold()); Text("a simple social network").font(.title3); Text("No ads. No influencers. No algorithm.").font(.headline); Text("Your private content is end-to-end encrypted.") }.padding(.vertical) }
                 if awaitingVerification {
                     Section("Check your email") {
-                        Text("Open the verification email sent to \(email). The link expires in 1 hour. Then return here and log in with the password you chose.")
-                        Text("Check spam if the email hasn’t arrived. After verifying, sign in. We’ll help you save a recovery note for your private photos and posts.")
+                        Text("We sent a verification link to \(email). It expires in 1 hour.")
+                        Text("Follow the link, then come back to log in.")
+                        Text("Can’t find it? Check your spam folder.")
                         TimelineView(.periodic(from: .now, by: 1)) { context in
                             Button(context.date < resendAfter ? "Resend available in \(Int(ceil(resendAfter.timeIntervalSince(context.date))))s" : "Resend verification email") {
                                 Task { busy = true; defer { busy = false }; await model.perform {
@@ -150,7 +151,7 @@ struct LoginView: View {
                                 } }
                             }.disabled(busy || context.date < resendAfter)
                         }
-                        Text("Wrong email? Use the address that received the invitation. Ask your inviter for a new invitation if that address is wrong; invitations cannot be transferred.").font(.footnote)
+                        DisclosureGroup("Wrong email address?") { Text("Ask your inviter to send a new invitation to the right address.") }
                         Button("I’ve verified my email — log in") { awaitingVerification = false; info = "" }
                     }
                 }

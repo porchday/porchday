@@ -49,6 +49,26 @@ for(const [engine,driver] of Object.entries({chromium,webkit})){
   await page.getByRole('heading',{name:'Check your email.',exact:true}).waitFor();
   assert.match(await page.locator('main').innerText(),/synthetic@example.test/);
   assert.match(await page.locator('main').innerText(),/expires in 1 hour/);
+  assert.equal(await page.getByText(/save a recovery note/).count(),0);
+  for(const width of [390,1196]){
+    await page.setViewportSize({width,height:878});
+    const layout=await page.locator('.auth-card').evaluate(card=>{
+      const style=getComputedStyle(card), walker=document.createTreeWalker(card,NodeFilter.SHOW_TEXT), sizes=[];
+      while(walker.nextNode())if(walker.currentNode.textContent.trim()){
+        const el=walker.currentNode.parentElement;
+        if(el.getClientRects().length)sizes.push(parseFloat(getComputedStyle(el).fontSize));
+      }
+      return {padding:[style.paddingTop,style.paddingRight,style.paddingBottom,style.paddingLeft],minimum:Math.min(...sizes),overflow:document.documentElement.scrollWidth>innerWidth};
+    });
+    assert.deepEqual(layout.padding,Array(4).fill(width===390?'16px':'24px'));
+    assert(layout.minimum>=14);assert.equal(layout.overflow,false);
+  }
+  await page.evaluate(()=>document.documentElement.style.fontSize='28px');
+  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
+  await page.getByRole('link',{name:'I’ve verified my email — log in'}).scrollIntoViewIfNeeded();
+  assert(await page.getByRole('link',{name:'I’ve verified my email — log in'}).isVisible());
+  await page.evaluate(()=>document.documentElement.style.fontSize='');
+
   assert(await page.getByRole('button',{name:/Resend available/}).isDisabled());
   assert.equal(signups,1);assert.equal(resends,0);
   await page.getByRole('link',{name:'I’ve verified my email — log in'}).click();

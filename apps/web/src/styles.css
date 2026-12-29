@@ -2815,9 +2815,9 @@ hr {
   color: #ae7c61;
 }
 .small-copy {
-  font-size: 10px !important;
+  font-size: 1rem;
   color: #98a488;
-  line-height: 1.8 !important;
+  line-height: 1.5;
 }
 .update-banner {
   padding: 10px 30px;

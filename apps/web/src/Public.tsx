@@ -249,14 +249,15 @@ export function AuthPage({
               <p>
                 {reset
                   ? "Your other sessions have been revoked. Log in with your new password."
-                  : join ? `Open the verification email sent to ${email.trim()}. The link expires in 1 hour. Then log in with the password you just chose.`
-                  : verify ? `If ${email.trim()} has an account that needs verification, a new link is on its way. The link expires in 1 hour.`
+                  : join ? `We sent a verification link to ${email.trim()}. It expires in 1 hour.`
+                  : verify ? `If ${email.trim()} needs verification, we’ll send a link. It expires in 1 hour.`
                   : "If the request is eligible, a message with your next step is on its way. Check your spam folder, too."}
               </p>
               {(join || verify) && <>
-                <p>After you verify your email, sign in here. We’ll help you save a recovery note and a spare key for your private photos and posts. You don’t need an existing passkey. Check spam if the email hasn’t arrived.</p>
+                <p>Follow the link, then come back to log in.</p>
+                <p className="small-copy">Can’t find it? Check your spam folder.</p>
                 <Button busy={action.busy} disabled={now < resendAt} onClick={resend}>{now < resendAt ? `Resend available in ${Math.ceil((resendAt - now) / 1000)}s` : "Resend verification email"}</Button><ActionFeedback error={action.error} notice={action.notice}/>
-                <p className="small-copy">Wrong email address? Use the address that received your invitation. An invitation cannot be transferred to a different address. Ask your inviter for a new invitation if that address is wrong; don’t create another account to correct a typo.</p>
+                <details className="verification-help"><summary>Wrong email address?</summary><p>Ask your inviter to send a new invitation to the right address.</p></details>
               </>}
               <a className="button primary" href="/login">
                 {join || verify ? "I’ve verified my email — log in" : "Back to log in"}
