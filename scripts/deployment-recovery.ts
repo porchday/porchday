@@ -75,6 +75,9 @@ export function rollbackOperationId(operationId:string):string{
 
 /** Resume with the same plan/journal after interruption. An existing intent is never sent again. */
 export async function recoverDeployment(plan:DeploymentPlan,journal:RecoveryJournal,ports:DeploymentPorts,options:{sleep?:(ms:number)=>Promise<void>}={}):Promise<RecoveryResult>{
+ // Three full asset checks, propagation delays, and browser acceptance need a
+ // finite two-minute window. Provider-write deadlines remain unchanged.
+ const verificationMs=plan.assetManifests?120000:45000;
  const hash=deploymentPlanHash(plan);plan=Object.freeze({...plan,...(plan.assetManifests?{assetManifests:Object.freeze({...plan.assetManifests})}:{}),compatibleRollbackVersions:Object.freeze([...plan.compatibleRollbackVersions])});
  const rollbackId=rollbackOperationId(plan.operationId);
  let state=await journal.read();if(state){validateRecoveryState(state);if(state.planHash!==hash)throw new RecoveryError('DEPLOYMENT_PLAN_CHANGED');}
@@ -96,7 +99,7 @@ export async function recoverDeployment(plan:DeploymentPlan,journal:RecoveryJour
  }
  if(state!.phase==='candidate-observed'){
   const observed=await observe();if(!observed)return 'observation-unavailable';if(!candidate(observed)||observed.deploymentId!==state!.candidateDeploymentId)return 'concurrent-change';
-  let health:'healthy'|'unhealthy'|'unknown';try{health=await bounded(45000,signal=>ports.verify(plan.candidateVersion,signal));}catch{health='unknown';}
+  let health:'healthy'|'unhealthy'|'unknown';try{health=await bounded(verificationMs,signal=>ports.verify(plan.candidateVersion,signal));}catch{health='unknown';}
   if(health!=='healthy'&&health!=='unhealthy')return 'verification-unavailable';
   if(health==='healthy'){
    const after=await observe();if(!after)return 'observation-unavailable';if(!candidate(after)||after.deploymentId!==state!.candidateDeploymentId)return 'concurrent-change';
@@ -109,7 +112,7 @@ export async function recoverDeployment(plan:DeploymentPlan,journal:RecoveryJour
  if(state!.phase==='rollback-intent'){
   const observed=await observe(x=>!candidate(x)||x.deploymentId!==state!.candidateDeploymentId);if(!observed)return 'observation-unavailable';
   if(candidate(observed)&&observed.deploymentId===state!.candidateDeploymentId)return 'rollback-unconfirmed';if(!restored(observed))return 'concurrent-change';
-  let health:'healthy'|'unhealthy'|'unknown';try{health=await bounded(45000,signal=>ports.verify(plan.baselineVersion,signal));}catch{health='unknown';}
+  let health:'healthy'|'unhealthy'|'unknown';try{health=await bounded(verificationMs,signal=>ports.verify(plan.baselineVersion,signal));}catch{health='unknown';}
   if(health!=='healthy')return 'verification-unavailable';
   const after=await observe();if(!after)return 'observation-unavailable';if(!restored(after)||after.deploymentId!==observed.deploymentId)return 'concurrent-change';
   await advance('rolled-back',{rollbackDeploymentId:observed.deploymentId});return 'rolled-back';
