@@ -163,7 +163,7 @@ struct LoginView: View {
                     }
                     TextField("Email address", text: $email).porchContentType(.emailAddress).porchKeyboard(.emailAddress).porchCapitalization(.never).autocorrectionDisabled().disabled(joining && invitationEmail != nil)
                     SecureField("Password", text: $password).porchContentType(joining ? .newPassword : .password)
-                    if joining { Text("Use 12–128 characters.").font(.footnote); TextField("Public handle", text: $handle).porchCapitalization(.never).autocorrectionDisabled(); if invitationReady {
+                    if joining { Text("At least 12 characters.").font(.footnote); TextField("Public handle", text: $handle).porchCapitalization(.never).autocorrectionDisabled(); if invitationReady {
                             if !invitationSummary.isEmpty { Text(invitationSummary) }
                         } else {
                             SecureField("Invitation code", text: $invitation)

@@ -12,9 +12,9 @@ function invitationExpiryLabel(value: string) {
   return localDate(date.toISOString());
 }
 
-export function PublicHeader({ member = false }: { member?: boolean }) {
+export function PublicHeader({ member = false, authPage = false }: { member?: boolean; authPage?: boolean }) {
   return (
-    <header className="public-header wrap">
+    <header className={`public-header wrap${authPage ? " auth-header" : ""}`}>
       <div className="homemade-sign">
         <Logo />
       </div>
@@ -215,7 +215,7 @@ export function AuthPage({
   }
   return (
     <>
-      <PublicHeader />
+      <PublicHeader authPage />
       <main id="main-content" tabIndex={-1} className={`auth-layout wrap auth-simple${join ? " auth-join" : ""}`}>
         <section className="auth-card">
           {mode === "login" && <Tagline />}
@@ -365,7 +365,7 @@ export function AuthPage({
                   onChange={(e) => setPassword(e.target.value)}
                   help={
                     join || reset
-                      ? "Use 12–128 characters."
+                      ? "At least 12 characters."
                       : undefined
                   }
                   required

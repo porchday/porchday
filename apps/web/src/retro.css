@@ -2485,3 +2485,15 @@ body
   margin: 0;
   padding-block: 6px;
 }
+
+/* Auth header backgrounds span the viewport; the brand needs no extra frame. */
+.public-header.auth-header {
+  width: 100%;
+  max-width: none;
+  margin-inline: 0;
+}
+.auth-header .homemade-sign {
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
