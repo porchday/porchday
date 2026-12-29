@@ -295,13 +295,12 @@ export function AuthPage({
                   : "If the request is eligible, a message with your next step is on its way. Check your spam folder, too."}
               </p>
               {(join || verify) && <>
-                <p>Follow the link, then come back to log in.</p>
-                <p className="small-copy">Can’t find it? Check your spam folder.</p>
+                <p>Open the email link to verify your address. If it hasn’t arrived, check your spam folder.</p>
                 <Button busy={action.busy} disabled={now < resendAt} onClick={resend}>{now < resendAt ? `Resend available in ${Math.ceil((resendAt - now) / 1000)}s` : "Resend verification email"}</Button><ActionFeedback error={action.error} notice={action.notice}/>
-                {verify && <button type="button" className="text-button" onClick={() => setDone(false)}>Use a different email address</button>}
+                {verify && <button type="button" className="text-button" onClick={() => setDone(false)}>Correct email address</button>}
               </>}
               <a className="button primary" href="/login">
-                {join || verify ? "I’ve verified my email — log in" : "Back to log in"}
+                {join || verify ? "Go to login" : "Back to log in"}
               </a>
             </div>
           ) : (

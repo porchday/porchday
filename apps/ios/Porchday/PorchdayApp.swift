@@ -140,8 +140,7 @@ struct LoginView: View {
                 if awaitingVerification {
                     Section("Check your email") {
                         Text("We sent a verification link to \(email). It expires in 1 hour.")
-                        Text("Follow the link, then come back to log in.")
-                        Text("Can’t find it? Check your spam folder.")
+                        Text("Open the email link to verify your address. If it hasn’t arrived, check your spam folder.")
                         TimelineView(.periodic(from: .now, by: 1)) { context in
                             Button(context.date < resendAfter ? "Resend available in \(Int(ceil(resendAfter.timeIntervalSince(context.date))))s" : "Resend verification email") {
                                 Task { busy = true; defer { busy = false }; await model.perform {
@@ -151,7 +150,7 @@ struct LoginView: View {
                                 } }
                             }.disabled(busy || context.date < resendAfter)
                         }
-                        Button("I’ve verified my email — log in") { awaitingVerification = false; info = "" }
+                        Button("Go to login") { awaitingVerification = false; info = "" }
                     }
                 }
                 if !awaitingVerification { Section(joining ? "Welcome to Porchday" : "Log in") {

@@ -81,13 +81,13 @@ for(const [engine,driver] of Object.entries({chromium,webkit})){
   }
   await page.evaluate(()=>document.documentElement.style.fontSize='28px');
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
-  await page.getByRole('link',{name:'I’ve verified my email — log in'}).scrollIntoViewIfNeeded();
-  assert(await page.getByRole('link',{name:'I’ve verified my email — log in'}).isVisible());
+  await page.getByRole('link',{name:'Go to login'}).scrollIntoViewIfNeeded();
+  assert(await page.getByRole('link',{name:'Go to login'}).isVisible());
   await page.evaluate(()=>document.documentElement.style.fontSize='');
 
   assert(await page.getByRole('button',{name:/Resend available/}).isDisabled());
   assert.equal(signups,2);assert.equal(resends,0);
-  await page.getByRole('link',{name:'I’ve verified my email — log in'}).click();
+  await page.getByRole('link',{name:'Go to login'}).click();
   assert.equal(await page.getByLabel('Email address',{exact:true}).inputValue(),'synthetic@example.test');
   result='verified';await page.goto('https://porchday.org/login?verification=1');
   await page.getByRole('heading',{name:'Email verified',exact:true}).waitFor();
