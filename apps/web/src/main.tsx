@@ -303,6 +303,28 @@ const primaryLinks = [
   ["/connections", "people", "Connections"],
   ["/menu", "more", "More"],
 ];
+const mobileLinks = [
+  ["/", "feed", "Feed"],
+  ["/share", "plus", "Share"],
+  ["/wall", "wall", "My wall"],
+  ["/menu", "more", "More"],
+];
+const moreLinks = [
+  ["/albums", "Albums"],
+  ["/connections", "Connections"],
+  ["/groups", "Groups"],
+  ["/notifications", "Notifications"],
+  ["/settings/profile", "Settings"],
+];
+function mobileLinkActive(href: string, path: string) {
+  if (href === "/") return path === "/";
+  if (href === "/wall") return path === "/wall" || path === "/wall/";
+  if (href === "/menu") return path === "/menu" || moreLinks.some(([route]) => {
+    const section = route.replace("/profile", "");
+    return path === section || path.startsWith(section + "/");
+  });
+  return path === href || path.startsWith(href + "/");
+}
 const secondaryLinks = [
   ["/groups", "group", "Groups"],
   ["/notifications", "bell", "Notifications"],
@@ -366,7 +388,7 @@ function AppShell({
   else if (path.startsWith("/albums/")) content = <AlbumDetail key={path.split("/")[2]} id={path.split("/")[2]}>{album=><PhotoCollection album={album}/>}</AlbumDetail>;
   else if (path === "/photos") content = <FeedExperience initialContent="photos" initialView="calendar" />;
   else if (path === "/share") content = null;
-  else if (path === "/menu") content = <section className="panel form-stack"><h1 className="mobile-tab-title">More</h1><a href="/groups">Groups</a><a href="/notifications">Notifications</a><a href="/wall">My wall</a><a href="/settings/profile">Settings</a><Button disabled={writesPending} onClick={logout}><Icon name="logout"/>Log out</Button></section>;
+  else if (path === "/menu") content = <section className="panel form-stack"><h1 className="mobile-tab-title">More</h1>{moreLinks.map(([href, name]) => <a key={href} href={href}>{name}</a>)}<Button disabled={writesPending} onClick={logout}><Icon name="logout"/>Log out</Button></section>;
   else if (path.startsWith("/post/"))
     content = <Feed singleId={path.split("/")[2]} />;
   else if (path.startsWith("/wall"))
@@ -491,18 +513,18 @@ function AppShell({
       <nav className="mobile-nav" aria-label="Mobile navigation">
         {(vault.member.status === "suspended"
           ? [settingsLink]
-          : primaryLinks
+          : mobileLinks
         ).map(([href, icon, name]) => (
           <a
             key={href}
             className={
-              (href === "/" ? path === "/" : path.startsWith(href))
+              mobileLinkActive(href, path)
                 ? "active"
                 : ""
             }
             href={href}
             aria-disabled={navigationDisabled || undefined}
-            aria-current={(href === "/" ? path === "/" : path.startsWith(href)) ? "page" : undefined}
+            aria-current={mobileLinkActive(href, path) ? "page" : undefined}
           >
             <Icon name={icon} size={21} />
             <span>{name}</span>{href === "/" && <FeedBadge/>}

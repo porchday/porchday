@@ -4792,7 +4792,7 @@ button.trace-row:focus-visible {
 .calendar-excerpt { display:block; font-size:.75rem; line-height:1.25; padding:1.5rem .3rem .3rem; overflow-wrap:anywhere; }
 .calendar-post { margin-bottom:1.5rem; border-bottom:1px solid #ddd; padding-bottom:1rem; }
 .calendar-post img { max-height:300px; object-fit:contain; }
-@media(max-width:600px) { .photo-calendar { padding:.65rem; } .calendar-filters { font-size:.85rem; } .calendar-excerpt { font-size:.65rem; } .mobile-nav { grid-template-columns:repeat(5,1fr); } }
+@media(max-width:600px) { .photo-calendar { padding:.65rem; } .calendar-filters { font-size:.85rem; } .calendar-excerpt { font-size:.65rem; } .mobile-nav { grid-template-columns:repeat(4,1fr); } }
 .calendar-thumbnail { height:100%; width:100%; }
 .calendar-thumbnail .photo-placeholder { min-height:0; height:100%; padding:.3rem; }
 .calendar-thumbnail .photo-placeholder span { display:none; }
