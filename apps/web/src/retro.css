@@ -2561,7 +2561,7 @@ body
 }
 
 .field-input-prefixed { position: relative; }
-.field-input-prefixed > span { position: absolute; inset-inline-start: 12px; top: 50%; transform: translateY(-50%); pointer-events: none; }
+.field-input-prefixed > span { color: var(--muted); position: absolute; inset-inline-start: 12px; top: 50%; transform: translateY(-50%); pointer-events: none; }
 .field-input-prefixed > input { width: 100%; padding-inline-start: 32px; }
 
 /* One inset focus edge, rather than a detached frame around the field. */
