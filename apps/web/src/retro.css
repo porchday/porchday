@@ -2597,3 +2597,5 @@ body
 .field-input-control.is-loading > input { padding-inline-end: 40px; }
 .field-loading { position: absolute; inset-inline-end: 12px; top: 50%; transform: translateY(-50%); display: flex; align-items: center; pointer-events: none; color: var(--muted); }
 .field-loading .spinner { width: 16px; height: 16px; margin: 0; }
+
+.auth-layout.auth-simple .field-prefix { font-size: var(--auth-body-size); line-height: 1.5; }

@@ -89,6 +89,8 @@ export function AuthPage({
   const [password, setPassword] = useState("");
   const [handle, setHandle] = useState("");
   const [handleError, setHandleError] = useState("");
+  const [handleChecking, setHandleChecking] = useState(false);
+  const [handleResult, setHandleResult] = useState("");
   const [invite, setInvite] = useState(() =>
     new URLSearchParams((location.hash || "").slice(1)).get("invite") ||
     query.get("invite") || "",
@@ -113,6 +115,26 @@ export function AuthPage({
   const action = useAction();
   const [invitationContext, setInvitationContext] = useState<{email?: string; kind?: string; history?: string; expiresAt?: string} | null>(null);
   const [invitationError, setInvitationError] = useState("");
+  useEffect(() => {
+    setHandleError(""); setHandleResult(""); setHandleChecking(false);
+    if (mode !== "join" || !invitationContext || !handle) return;
+    let active = true;
+    const timer = setTimeout(async () => {
+      if (!/^[a-z0-9_]{3,24}$/.test(handle)) {
+        setHandleError("Use 3–24 letters, numbers, or underscores."); return;
+      }
+      setHandleChecking(true);
+      try {
+        const result = await auth<{available: boolean}>("handle-availability", {handle, inviteCode: invite});
+        if (!active) return;
+        if (result.available) setHandleResult("That handle is available. ");
+        else setHandleError("That handle is already taken. Try another. Use 3–24 letters, numbers, or underscores.");
+      } catch {
+        if (active) setHandleResult("Couldn’t check availability. We’ll check when you submit. ");
+      } finally { if (active) setHandleChecking(false); }
+    }, 500);
+    return () => { active = false; clearTimeout(timer); };
+  }, [handle, invite, invitationContext, mode]);
   const [verificationState, setVerificationState] = useState<string | null>(null);
   const [resendAt, setResendAt] = useState(0);
   const [now, setNow] = useState(Date.now());
@@ -185,7 +207,7 @@ export function AuthPage({
         });
         } catch (error) {
           if (error instanceof ApiError && error.code === "HANDLE_TAKEN") {
-            setHandleError("That handle is already taken. Try another.");
+            setHandleError("That handle is already taken. Try another. Use 3–24 letters, numbers, or underscores.");
             return;
           }
           throw error;
@@ -361,7 +383,8 @@ export function AuthPage({
                     label="Your handle"
                     prefix="@"
                     error={handleError}
-                    help="Your public username. Use 3–24 letters, numbers, or underscores."
+                    loading={handleChecking}
+                    help={handleError ? undefined : `${handleResult}Use 3–24 letters, numbers, or underscores.`}
                     value={handle}
                     onChange={(e) => { setHandle(e.target.value.toLowerCase()); setHandleError(""); }}
                     pattern="[a-z0-9_]{3,24}"

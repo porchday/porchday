@@ -51,6 +51,11 @@ test.skipIf(!enabled)('taken handles return a field error and roll back signup s
   // A profile without an auth identity reproduces the preview reset case.
   await pool.query('SELECT app.auth_provision_member($1::uuid,$2)',[id,handle]);
   await pool.query("INSERT INTO public.pilot_invitations(token_hash,email,expires_at) VALUES($1,$2,now()+interval '1 hour')",[await hashToken(token),email]);
+  const availability=async(code:string,candidate:string)=>app.fetch(new Request(env.APP_URL+'/api/auth/handle-availability',{method:'POST',headers:{'Content-Type':'application/json',Origin:env.APP_URL,'CF-Connecting-IP':crypto.randomUUID()},body:JSON.stringify({inviteCode:code,handle:candidate})}),env,{waitUntil(p:Promise<unknown>){void p.catch(()=>{});},passThroughOnException(){},props:{}});
+  expect(await (await availability(token,handle)).json()).toEqual({available:false});
+  expect(await (await availability(token,handle+'x')).json()).toEqual({available:true});
+  expect((await availability('unknown-synthetic-invitation-code',handle)).status).toBe(403);
+  expect((await availability(token,'bad handle')).status).toBe(400);
   const rejected=await call(handle);expect(rejected.status).toBe(409);expect(await rejected.json()).toMatchObject({error:{code:'HANDLE_TAKEN'}});
   expect((await pool.query('SELECT 1 FROM public.auth_user WHERE email=$1',[email])).rowCount).toBe(0);
   expect((await pool.query('SELECT consumed_user FROM public.pilot_invitations WHERE token_hash=$1',[await hashToken(token)])).rows[0].consumed_user).toBeNull();

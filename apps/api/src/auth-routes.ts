@@ -34,6 +34,7 @@ function reject(
 const allowed = new Set([
   "confirm-password",
   "invitation-policy",
+  "handle-availability",
   "sign-in/email",
   "sign-up/email",
   "sign-out",
@@ -334,7 +335,7 @@ authRoutes.all("/*", async (c) => {
       expires_at=CASE WHEN auth_rate_limits.expires_at<now() THEN now()+interval '1 minute' ELSE auth_rate_limits.expires_at END RETURNING count`,
       [key],
     ));
-    if (limited.rows[0].count > (path === "get-session" ? 60 : 10))
+    if (limited.rows[0].count > (path === "get-session" ? 60 : path === "handle-availability" ? 30 : 10))
       reject("RATE_LIMIT", 429);
     let incoming: Record<string, unknown> = {};
     if (c.req.method === "POST") {
@@ -365,6 +366,16 @@ authRoutes.all("/*", async (c) => {
       if(!session?.user.emailVerified)reject('UNAUTHORIZED',401);
       c.header('Cache-Control','no-store');
       return c.json(await readMfaPolicy(physicalPool,session.user.id));
+    }
+    if (path === "handle-availability") {
+      c.header("Cache-Control", "no-store");
+      const candidate = String(incoming.handle || "").trim().toLowerCase();
+      const token = incoming.inviteCode;
+      if (!/^[a-z0-9_]{3,24}$/.test(candidate)) reject("INVALID_HANDLE");
+      if (typeof token !== "string" || !/^[A-Za-z0-9_-]{24,128}$/.test(token)) reject("INVALID_INVITATION",403);
+      const result = await physicalPool.query('SELECT app.signup_handle_available($1,$2) AS available',[await hashToken(token),candidate]);
+      if (result.rows[0]?.available == null) reject("INVALID_INVITATION",403);
+      return c.json({available: result.rows[0].available});
     }
     if (path === "invitation-policy") {
       c.header("Cache-Control", "no-store");
