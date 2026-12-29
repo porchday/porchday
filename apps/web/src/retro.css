@@ -2438,3 +2438,41 @@ body
 
 .comment-main > .comment-bubble { border: 0; background: transparent; padding-bottom: 2px; }
 .comment-input > textarea { border: 0; background: transparent; }
+
+/* Signup: one welcoming card, readable invitation context, aligned consent rows. */
+.auth-layout.auth-join {
+  margin-inline: auto;
+  border: 0;
+}
+.auth-join .invitation-context {
+  margin-block: 0;
+  font-size: 14px;
+  line-height: 1.5;
+}
+.auth-card .check-field {
+  align-items: flex-start;
+  min-height: 44px;
+  padding-block: 10px;
+  font-size: 14px;
+  line-height: 22px;
+}
+.auth-card .check-field input[type="checkbox"] {
+  flex: 0 0 18px;
+  width: 18px;
+  height: 18px;
+  min-height: 0;
+  margin: 2px 0 0;
+}
+.auth-join .auth-bottom {
+  flex-direction: row;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px 20px;
+  text-align: left;
+}
+.auth-join .auth-bottom,
+.auth-join .auth-bottom a {
+  font-size: 14px;
+  line-height: 1.5;
+}

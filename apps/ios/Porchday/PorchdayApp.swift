@@ -152,8 +152,8 @@ struct LoginView: View {
                         Button("I’ve verified my email — log in") { awaitingVerification = false; info = "" }
                     }
                 }
-                if !awaitingVerification { Section(joining ? "Create account" : "Log in") {
-                    if joining { Text("New accounts require two-step sign-in. After verifying your email, set up an authenticator app and save sign-in backup codes.") }
+                if !awaitingVerification { Section(joining ? "Welcome to Porchday" : "Log in") {
+                    if joining { Text("A little space for you and your people. Let’s get your account set up.") }
                     TextField("Email address", text: $email).porchContentType(.emailAddress).porchKeyboard(.emailAddress).porchCapitalization(.never).autocorrectionDisabled()
                     SecureField("Password", text: $password).porchContentType(joining ? .newPassword : .password)
                     if joining { Text("Use the email address that received your invitation. After creating your account, verify your email, then log in to set up private sharing. If the invitation names a Friend or Family connection, verification creates it automatically. The email describes your inviter’s history choice. Your own sharing starts with full history; you can change your sharing choice or label, or disconnect later."); TextField("Public handle", text: $handle).porchCapitalization(.never).autocorrectionDisabled(); if invitationReady {
@@ -164,7 +164,7 @@ struct LoginView: View {
                             Button("Check invitation") { Task { busy = true; defer { busy = false }; await model.perform {
                                 let result = try await model.api.auth("invitation-policy", body: .object(["inviteCode": .string(invitation), "details": .bool(true)]))
                                 let kind = result["kind"].string
-                                invitationSummary = kind == nil ? "This invitation does not automatically connect you to the inviter." : "Verifying connects you as \(kind == "family" ? "Family" : "Friends"). Your inviter shares \(result["history"].string == "future" ? "only new posts and photos after you connect" : "earlier and future posts and photos for that audience"). Your own sharing starts with full history; you can change it later."
+                                invitationSummary = kind == nil ? "You can choose who to connect with once you’re signed in." : "Verifying connects you as \(kind == "family" ? "Family" : "Friends"). Your inviter shares \(result["history"].string == "future" ? "only new posts and photos after you connect" : "earlier and future posts and photos for that audience"). Your own sharing starts with full history; you can change it later."
                                 invitationReady = true
                             } } }.disabled(busy || invitation.isEmpty)
                         }; Toggle("I am at least 18 years old", isOn: $adult); Toggle("I accept the community rules", isOn: $rules); Link("Read the community rules", destination: ServerConfiguration.origin.appendingPathComponent("community")) }

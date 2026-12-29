@@ -195,12 +195,12 @@ export function AuthPage({
   return (
     <>
       <PublicHeader />
-      <main id="main-content" tabIndex={-1} className="auth-layout wrap auth-simple">
+      <main id="main-content" tabIndex={-1} className={`auth-layout wrap auth-simple${join ? " auth-join" : ""}`}>
         <section className="auth-card">
           {mode === "login" && <Tagline />}
           <h1 ref={done ? successHeading : undefined} tabIndex={done ? -1 : undefined}>
             {done ? reset ? "Password updated." : "Check your email." : join
-              ? "Create account"
+              ? "Welcome to Porchday"
               : forgot
                 ? "Reset password"
                 : reset
@@ -211,7 +211,7 @@ export function AuthPage({
           </h1>
           {!done && <p>
             {join
-              ? "Use the email address that received your invitation. You must be 18 or older. After creating your account, verify your email, then log in to set up private sharing."
+              ? "A little space for you and your people. Let’s get your account set up."
               : forgot
                 ? "We’ll email a reset link if there’s an eligible account. Your encryption recovery secret is separate."
                 : reset
@@ -300,6 +300,7 @@ export function AuthPage({
               {!reset && !secondFactor && (
                 <Field
                   label="Email address"
+                  help={join ? "Use the email address your invitation was sent to." : undefined}
                   type="email"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
@@ -310,7 +311,6 @@ export function AuthPage({
               )}{" "}
               {join && (
                 <>
-                  <p>New accounts require two-step sign-in. After verifying your email, you’ll set up an authenticator app and save sign-in backup codes.</p>
                   <Field
                     label="Your handle"
                     help="Your public username. Use 3–24 letters, numbers, or underscores."
@@ -327,9 +327,9 @@ export function AuthPage({
                     <p role="status">Invitation ready.{invitationContext.expiresAt && ` Expires ${localDate(invitationContext.expiresAt)}.`}</p>
                     <details><summary>Use a different invitation code</summary><Field label="Invitation code" value={invite} onChange={e => setInvite(e.target.value.trim())} autoComplete="off" required /></details>
                   </> : <Field label="Invitation code" value={invite} onChange={e => setInvite(e.target.value.trim())} autoComplete="off" required />}
-                  <p className="small-copy">{invitationContext ? invitationContext.kind
+                  <p className="invitation-context">{invitationContext ? invitationContext.kind
                     ? `Verifying your email connects you to your inviter as ${invitationContext.kind === "family" ? "Family" : "Friends"}. Your inviter shares ${invitationContext.history === "future" ? "only new posts and photos after you connect" : "earlier and future posts and photos for that audience"}. Your own sharing starts with full history for this connection. You can change your sharing choice or label, or disconnect later.`
-                    : "This invitation does not automatically connect you to the inviter."
+                    : "You can choose who to connect with once you’re signed in."
                     : "If your invitation includes a Friend or Family connection, verifying your email creates it automatically. Your invitation email explains your inviter’s history choice. Your own sharing starts with full history; you can change it or disconnect later."}</p>
                 </>
               )}
@@ -421,7 +421,7 @@ export function AuthPage({
           </div>}
         </section>
       </main>
-      <PublicFooter />
+      {!join && <PublicFooter />}
     </>
   );
 }
