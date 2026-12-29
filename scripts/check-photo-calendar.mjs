@@ -380,8 +380,7 @@ try {
   assert.deepEqual(await nav.getByRole("link").allTextContents(), [
     "Feed",
     "Share",
-    "Albums",
-    "Connections",
+    "My wall",
     "More",
   ]);
   await nav.getByRole("link", { name: "More" }).click();
@@ -390,13 +389,18 @@ try {
   assert.equal(await page.locator(".app-mobile-header").getByRole("link").count(),1);
   const main = page.locator("main");
   assert.equal(await main.locator('a[href="/features"],a[href="/builder-chat"]').count(),0);
+  assert.deepEqual(await main.getByRole("link").allTextContents(), ["Albums", "Connections", "Groups", "Notifications", "Settings"]);
+  assert.equal(await main.getByRole("link", {name:"Albums", exact:true}).getAttribute("href"), "/albums");
+  assert.equal(await main.getByRole("link", {name:"Connections", exact:true}).getAttribute("href"), "/connections");
+  assert.equal(await nav.getByRole("link", {name:"More", exact:true}).getAttribute("aria-current"), "page");
   const sidebar=page.locator('.sidebar nav');
+  assert.deepEqual(await sidebar.getByRole("link", {includeHidden:true}).allTextContents(), ["Feed", "Share", "Albums", "Connections", "Groups", "Notifications", "My wall", "Settings"]);
   assert.equal(await sidebar.locator('a[href="/menu"]').count(),0);
   assert.equal(await sidebar.locator('a[href="/features"],a[href="/builder-chat"]').count(),0);
   await main.getByRole("button",{name:"Log out",exact:true}).waitFor();
   await main.getByRole("link",{name:"Notifications",exact:true}).waitFor();
   assert.equal(
-    await main
+    await nav
       .getByRole("link", { name: "My wall", exact: true })
       .getAttribute("href"),
     "/wall",

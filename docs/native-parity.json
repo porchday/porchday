@@ -51,7 +51,8 @@
         "docs/native-parity.md#readiness-issue-evidence",
         "docs/native-parity.md#historical-incident-review-collection--december-17",
         "docs/native-parity.md#monitor-scheduling-diagnostics--december-23",
-        "docs/native-parity.md#recovered-incident-notice-coalescing--december-25"
+        "docs/native-parity.md#recovered-incident-notice-coalescing--december-25",
+        "docs/native-parity.md#responsive-bottom-navigation--december-28"
       ],
       "implementation": {
         "ios": "implemented",

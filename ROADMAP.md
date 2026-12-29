@@ -293,3 +293,5 @@ This was an evidence reconciliation, not a new deployment, device test, or produ
 - A merged PR is not a deployed feature. Track small follow-up PRs on their issue even when the parent work is complete, and give any unfinished delivery step an explicit place in the issue or queue.
 
 Roadmap maintenance is tracked in [#120](https://github.com/porchday/porchday/issues/120). The top eight workstreams reflect the owner’s explicit priorities; the remaining order is the prior planning baseline. Neither is an effort estimate or a waiver of operational safeguards.
+
+**Current owner follow-up December 28:** [#124](https://github.com/porchday/porchday/issues/124), P2: responsive bottom navigation becomes Feed → Share → My wall → More. Desktop sidebar stays unchanged; Albums, Connections, Groups, Notifications and Settings remain in More. Implemented and verified locally at mobile and desktop widths; web typecheck passed. Not deployed. This is a product choice, not a measured usage ranking.
