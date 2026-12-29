@@ -7,7 +7,7 @@ const dist=resolve('apps/web/dist'),mime={'.html':'text/html','.js':'text/javasc
 for(const [engine,driver] of Object.entries({chromium,webkit})){
  const browser=await driver.launch({headless:true});
  try{
-  const context=await browser.newContext({viewport:{width:390,height:844},serviceWorkers:'block'}),page=await context.newPage();
+  const context=await browser.newContext({viewport:{width:390,height:844},timezoneId:'America/Los_Angeles',serviceWorkers:'block'}),page=await context.newPage();
   const errors=[];page.on('pageerror',e=>errors.push(e.message));
   let result=null,signups=0,resends=0;
   await context.route('**/*',async route=>{
@@ -15,7 +15,7 @@ for(const [engine,driver] of Object.entries({chromium,webkit})){
    assert.equal(url.origin,'https://porchday.org');
    if(url.pathname.startsWith('/api/')){
     let body={},status=200;
-    if(url.pathname==='/api/auth/invitation-policy')body={accepted:true,kind:'family',history:'future',expiresAt:'2026-12-01T00:00:00Z'};
+    if(url.pathname==='/api/auth/invitation-policy'){if(req.postDataJSON().inviteCode==='synthetic-invitation-for-browser-test')body={accepted:true,kind:'family',history:'future',expiresAt:'2026-12-01T19:42:18Z'};else{status=403;body={error:{code:'INVALID_INVITATION'}};}}
     else if(url.pathname==='/api/auth/verification-result')body={state:result};
     else if(url.pathname==='/api/auth/sign-up/email'){signups++;assert.equal(req.postDataJSON().email,'synthetic@example.test');}
     else if(url.pathname==='/api/auth/send-verification-email')resends++;
@@ -29,9 +29,16 @@ for(const [engine,driver] of Object.entries({chromium,webkit})){
   await page.goto('https://porchday.org/login?verified=1');
   assert.equal(await page.getByText('Enter your email and password.').count(),0);
   assert.equal(await page.getByRole('heading',{name:'Email verified',exact:true}).count(),0);
+  await page.goto('https://porchday.org/join');
+  await page.getByLabel('Invitation code',{exact:true}).fill('synthetic-invalid-invitation-for-test');
+  await page.getByRole('alert').filter({hasText:'confirm this invitation'}).waitFor();
+  assert.equal(await page.getByLabel('Invitation code',{exact:true}).count(),1);
   await page.goto('https://porchday.org/join#invite=synthetic-invitation-for-browser-test');
-  try { await page.getByText('Invitation ready.',{exact:false}).waitFor({timeout:10000}); } catch(error) { console.log(await page.locator('body').innerText(),errors); throw error; }
+  try { await page.getByText(/You’re invited to Porchday/).waitFor({timeout:10000}); } catch(error) { console.log(await page.locator('body').innerText(),errors); throw error; }
   assert.match(await page.locator('main').innerText(),/only new posts and photos after you connect/);
+  assert.match(await page.locator('.auth-card > p').innerText(),/Dec 1, 2026(?:,| at) 11:30 AM/);
+  assert.equal(await page.getByLabel('Invitation code',{exact:true}).count(),0);
+  assert.equal(await page.getByText('Use a different invitation code').count(),0);
   await page.getByLabel('Email address',{exact:true}).fill('synthetic@example.test');
   await page.getByLabel('Your handle',{exact:true}).fill('synthetic');
   await page.getByLabel('Password',{exact:true}).fill('synthetic-only-password');

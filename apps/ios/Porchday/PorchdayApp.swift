@@ -129,6 +129,7 @@ struct LoginView: View {
     @State private var recovery = false
     @State private var invitationReady = false
     @State private var invitationSummary = ""
+    @State private var invitationExpiry: Date?
     @State private var awaitingVerification = false
     @State private var resendAfter = Date.distantPast
     var body: some View {
@@ -153,18 +154,26 @@ struct LoginView: View {
                     }
                 }
                 if !awaitingVerification { Section(joining ? "Welcome to Porchday" : "Log in") {
-                    if joining { Text("A little space for you and your people. Let’s get your account set up.") }
+                    if joining {
+                        if invitationReady {
+                            Text("You’re invited to Porchday—a little space for you and your people.")
+                            if let expiry = invitationExpiry { Text("Your invitation expires \(expiry.formatted(date: .abbreviated, time: .shortened)).") }
+                        } else { Text("A little space for you and your people. Let’s get your account set up.") }
+                    }
                     TextField("Email address", text: $email).porchContentType(.emailAddress).porchKeyboard(.emailAddress).porchCapitalization(.never).autocorrectionDisabled()
                     SecureField("Password", text: $password).porchContentType(joining ? .newPassword : .password)
                     if joining { Text("Use the email address that received your invitation. After creating your account, verify your email, then log in to set up private sharing. If the invitation names a Friend or Family connection, verification creates it automatically. The email describes your inviter’s history choice. Your own sharing starts with full history; you can change your sharing choice or label, or disconnect later."); TextField("Public handle", text: $handle).porchCapitalization(.never).autocorrectionDisabled(); if invitationReady {
-                            Text("Invitation ready. " + invitationSummary)
-                            DisclosureGroup("Use a different invitation code") { SecureField("Invitation code", text: $invitation).onChange(of: invitation) { _, _ in invitationReady = false } }
+                            Text(invitationSummary)
                         } else {
                             SecureField("Invitation code", text: $invitation)
                             Button("Check invitation") { Task { busy = true; defer { busy = false }; await model.perform {
                                 let result = try await model.api.auth("invitation-policy", body: .object(["inviteCode": .string(invitation), "details": .bool(true)]))
                                 let kind = result["kind"].string
                                 invitationSummary = kind == nil ? "You can choose who to connect with once you’re signed in." : "Verifying connects you as \(kind == "family" ? "Family" : "Friends"). Your inviter shares \(result["history"].string == "future" ? "only new posts and photos after you connect" : "earlier and future posts and photos for that audience"). Your own sharing starts with full history; you can change it later."
+                                if let raw = result["expiresAt"].string, let expiry = PorchDate.parse(raw) {
+                                    let parts = Calendar.current.dateComponents([.minute, .second, .nanosecond], from: expiry)
+                                    invitationExpiry = expiry.addingTimeInterval(-Double((parts.minute ?? 0) % 30 * 60 + (parts.second ?? 0)) - Double(parts.nanosecond ?? 0) / 1_000_000_000)
+                                } else { invitationExpiry = nil }
                                 invitationReady = true
                             } } }.disabled(busy || invitation.isEmpty)
                         }; Toggle("I am at least 18 years old", isOn: $adult); Toggle("I accept the community rules", isOn: $rules); Link("Read the community rules", destination: ServerConfiguration.origin.appendingPathComponent("community")) }

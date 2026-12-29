@@ -1,7 +1,17 @@
 import { loginDestination } from "./routes";
 import React, { useEffect, useRef, useState } from "react";
-import { auth, post, localDate } from "./api";
+import { auth, post, localDate, displayTimeZone } from "./api";
 import { Logo, Icon, Button, Field, Alert, ActionFeedback, useAction, navigate } from "./ui";
+function invitationExpiryLabel(value: string) {
+  const date = new Date(value);
+  const minute = Number(new Intl.DateTimeFormat("en-US", {
+    minute: "numeric", timeZone: displayTimeZone(), numberingSystem: "latn",
+  }).format(date));
+  // Round in the displayed timezone, including zones with quarter-hour offsets.
+  date.setTime(date.getTime() - (minute % 30) * 60_000 - date.getSeconds() * 1000 - date.getMilliseconds());
+  return localDate(date.toISOString());
+}
+
 export function PublicHeader({ member = false }: { member?: boolean }) {
   return (
     <header className="public-header wrap">
@@ -75,6 +85,15 @@ export function AuthPage({
     new URLSearchParams((location.hash || "").slice(1)).get("invite") ||
     query.get("invite") || "",
   );
+  useEffect(() => {
+    if (mode !== "join") return;
+    const readInvitation = () => {
+      const next = new URLSearchParams(location.hash.slice(1)).get("invite");
+      if (next !== null) setInvite(next);
+    };
+    window.addEventListener("hashchange", readInvitation);
+    return () => window.removeEventListener("hashchange", readInvitation);
+  }, [mode]);
   const [adult, setAdult] = useState(false);
   const [rules, setRules] = useState(false);
   const [done, setDone] = useState(false);
@@ -211,7 +230,9 @@ export function AuthPage({
           </h1>
           {!done && <p>
             {join
-              ? "A little space for you and your people. Let’s get your account set up."
+              ? invitationContext
+                ? `You’re invited to Porchday—a little space for you and your people.${invitationContext.expiresAt ? ` Your invitation expires ${invitationExpiryLabel(invitationContext.expiresAt)}.` : " Let’s get your account set up."}`
+                : "A little space for you and your people. Let’s get your account set up."
               : forgot
                 ? "We’ll email a reset link if there’s an eligible account. Your encryption recovery secret is separate."
                 : reset
@@ -323,10 +344,7 @@ export function AuthPage({
                     required
                   />
                   <Alert>{invitationError}</Alert>
-                  {invitationContext ? <>
-                    <p role="status">Invitation ready.{invitationContext.expiresAt && ` Expires ${localDate(invitationContext.expiresAt)}.`}</p>
-                    <details><summary>Use a different invitation code</summary><Field label="Invitation code" value={invite} onChange={e => setInvite(e.target.value.trim())} autoComplete="off" required /></details>
-                  </> : <Field label="Invitation code" value={invite} onChange={e => setInvite(e.target.value.trim())} autoComplete="off" required />}
+                  {!invitationContext && <Field label="Invitation code" value={invite} onChange={e => setInvite(e.target.value.trim())} autoComplete="off" required />}
                   <p className="invitation-context">{invitationContext ? invitationContext.kind
                     ? `Verifying your email connects you to your inviter as ${invitationContext.kind === "family" ? "Family" : "Friends"}. Your inviter shares ${invitationContext.history === "future" ? "only new posts and photos after you connect" : "earlier and future posts and photos for that audience"}. Your own sharing starts with full history for this connection. You can change your sharing choice or label, or disconnect later.`
                     : "You can choose who to connect with once you’re signed in."
@@ -346,14 +364,14 @@ export function AuthPage({
                   onChange={(e) => setPassword(e.target.value)}
                   help={
                     join || reset
-                      ? "Use a unique passphrase of at least 12 characters. You can use a password manager."
+                      ? "Use a unique passphrase of at least 12 characters."
                       : undefined
                   }
                   required
                 />
               )}
               {join && (
-                <>
+                <div className="signup-consent">
                   <label className="check-field">
                     <input
                       type="checkbox"
@@ -382,7 +400,7 @@ export function AuthPage({
                       . I’m a person operating my own account, not an AI agent.
                     </span>
                   </label>
-                </>
+                </div>
               )}
               {!join && !forgot && !reset && !verify && !secondFactor && (
                 <a className="forgot-link" href="/forgot">

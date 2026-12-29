@@ -2476,3 +2476,12 @@ body
   font-size: 14px;
   line-height: 1.5;
 }
+
+.auth-join .signup-consent {
+  display: grid;
+  gap: 0;
+}
+.auth-join .signup-consent .check-field {
+  margin: 0;
+  padding-block: 6px;
+}
