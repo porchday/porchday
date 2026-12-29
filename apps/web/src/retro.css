@@ -2598,3 +2598,14 @@ body
 .field-loading .spinner { width: 16px; height: 16px; margin: 0; }
 
 .auth-layout.auth-simple .field-prefix { font-size: var(--auth-body-size); line-height: 1.5; }
+
+/* Shared enrollment screens keep the signup card width and spacing. */
+.mfa-enrollment h1 { margin: 0; }
+.mfa-enrollment h1:focus { outline: none; }
+.mfa-enrollment .form-stack > p { margin: 0; }
+.mfa-enrollment .mfa-methods { display: grid; gap: 16px; min-width: 0; }
+.mfa-enrollment .mfa-methods > p { margin: 0; }
+.mfa-enrollment .button { white-space: normal; }
+.mfa-enrollment details > .button, .mfa-enrollment details > img { margin-top: 12px; }
+.mfa-enrollment .mfa-setup-key { display: block; padding: 12px; border: 1px solid var(--line); overflow-wrap: anywhere; user-select: all; }
+.mfa-enrollment .mfa-inline-actions { display: flex; flex-wrap: wrap; gap: 8px 16px; }

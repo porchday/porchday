@@ -95,12 +95,12 @@ export function MfaSettings({required=false,onEnabled}:{required?:boolean;onEnab
   }
   return (
     <section className="panel form-stack" data-diagnostic-private>
-      <h2>{policyRequired?"Set up two-step sign-in":"Two-step sign-in"}</h2>
-      {policyRequired&&<p>Two-step sign-in is required for new accounts. Set up an authenticator app and save your backup codes before continuing.</p>}
+      <h2>{policyRequired?"Set up two-factor authentication (2FA)":"Two-factor authentication (2FA)"}</h2>
+      {policyRequired&&<p>2FA is required for new accounts. Set up an authenticator app and save your backup codes before continuing.</p>}
       <p>
         This asks for a code from an authenticator app when you sign in, in addition to your password. It helps stop someone else signing in. It does not recover lost photos or posts; use your recovery note or spare key for that.
       </p>
-      {loadError ? <Alert>Could not check two-step sign-in. Reload to try again.</Alert> : enabled===null ? <p role="status">Checking sign-in security…</p> : setup ? (
+      {loadError ? <Alert>Could not check 2FA. Reload to try again.</Alert> : enabled===null ? <p role="status">Checking sign-in security…</p> : setup ? (
         <form className="form-stack" onSubmit={finish}>
           <p>
             Scan this code with your authenticator. The QR code is generated
@@ -170,11 +170,11 @@ export function MfaSettings({required=false,onEnabled}:{required?:boolean;onEnab
             required
           />
           <Button variant="primary" busy={action.busy} disabled={!saved}>
-            Verify & enable two-step sign-in
+            Verify & enable 2FA
           </Button>
         </form>
       ) : enabled && policyRequired ? (
-        <><Alert success>Two-step sign-in is enabled and required for this account.</Alert>
+        <><Alert success>2FA is enabled and required for this account.</Alert>
         {onEnabled&&<Button variant="primary" onClick={()=>onEnabled()}>Continue to Porchday</Button>}</>
       ) : enabled ? (
         <form
@@ -185,12 +185,12 @@ export function MfaSettings({required=false,onEnabled}:{required?:boolean;onEnab
               await auth("two-factor/disable", { password });
               setPassword("");
               setEnabled(false);
-            }, "Two-step sign-in has been turned off.");
+            }, "2FA has been turned off.");
           }}
         >
-          <Alert success>Two-step sign-in is enabled.</Alert>
+          <Alert success>2FA is enabled.</Alert>
           <Field
-            label="Password to disable two-step sign-in"
+            label="Password to disable 2FA"
             type="password"
             autoComplete="current-password"
             value={password}
@@ -198,7 +198,7 @@ export function MfaSettings({required=false,onEnabled}:{required?:boolean;onEnab
             required
           />
           <Button variant="outline" busy={action.busy}>
-            Disable two-step sign-in
+            Disable 2FA
           </Button>
         </form>
       ) : (

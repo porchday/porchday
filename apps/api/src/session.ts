@@ -35,7 +35,7 @@ export const requireMember=createMiddleware<{Bindings:Env;Variables:Variables}>(
    || /^\/api\/v1\/exports(?:\/|$)/.test(c.req.path)
    || (c.req.method==='DELETE' && (c.req.path==='/api/v1/account'||/^\/api\/v1\/groups\/[a-f0-9-]{36}$/.test(c.req.path)));
   if(!rows[0]?.status || ['hold','deleting','deleted','security_hold'].includes(rows[0].status) || (rows[0].status==='suspended'&&!dataOnly))return c.json({error:{code:'ACCOUNT_UNAVAILABLE',message:'This account is unavailable. Recovery and appeals remain available.'}},403);
-  if(rows[0].mfa_required&&!rows[0].twoFactorEnabled)return c.json({error:{code:'MFA_SETUP_REQUIRED',message:'Set up two-step sign-in to continue.'}},403);
+  if(rows[0].mfa_required&&!rows[0].twoFactorEnabled)return c.json({error:{code:'MFA_SETUP_REQUIRED',message:'Set up 2FA to continue.'}},403);
   c.set('memberId',session.user.id);c.set('sessionId',session.session.id);c.set('authTime',await recoveryAuthTime(c,session.user.id,session.session.id,new Date(session.session.createdAt).getTime()));
   await next();
  } finally {if(!prepared)c.executionCtx.waitUntil(pool.end());}

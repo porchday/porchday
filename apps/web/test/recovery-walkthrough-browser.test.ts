@@ -105,7 +105,7 @@ it('explains an unsupported recovery passkey beside the button and keeps the oth
   await page.getByRole('heading',{name:'Use another private device'}).waitFor();
  }finally{await browser.close();}
 },60000);
-it.each(['chromium','webkit'] as const)('%s keeps login and two-step sign-in results next to their submit buttons',async engine=>{
+it.each(['chromium','webkit'] as const)('%s keeps login and 2FA results next to their submit buttons',async engine=>{
  const source=(await build({stdin:{contents:`
  import React from 'react';import{createRoot}from'react-dom/client';import{AuthPage}from'./apps/web/src/Public';import{MfaSettings}from'./apps/web/src/AccountSecurity';
  createRoot(document.getElementById('root')).render(location.pathname==='/login'?<AuthPage mode="login" onSignedIn={()=>{}}/>:<MfaSettings/>);
@@ -124,9 +124,9 @@ it.each(['chromium','webkit'] as const)('%s keeps login and two-step sign-in res
   await page.goto(origin+'/login');await page.getByLabel('Email address',{exact:true}).fill('synthetic@example.test');await page.getByLabel('Password',{exact:true}).fill('synthetic-password');
   await page.getByRole('button',{name:'Log in',exact:true}).click();await adjacent(page,'Log in','alert');
   expect(await page.locator('.porchday-tagline').evaluate(el=>el.scrollWidth<=el.clientWidth)).toBe(true);
-  await page.goto(origin+'/mfa');await page.getByLabel('Password to disable two-step sign-in').fill('synthetic-password');
-  await page.getByRole('button',{name:'Disable two-step sign-in',exact:true}).click();await adjacent(page,'Disable two-step sign-in','alert');
-  await page.getByRole('button',{name:'Disable two-step sign-in',exact:true}).click();
+  await page.goto(origin+'/mfa');await page.getByLabel('Password to disable 2FA').fill('synthetic-password');
+  await page.getByRole('button',{name:'Disable 2FA',exact:true}).click();await adjacent(page,'Disable 2FA','alert');
+  await page.getByRole('button',{name:'Disable 2FA',exact:true}).click();
   await page.getByRole('status').filter({hasText:'turned off'}).waitFor();await adjacent(page,'Set up an authenticator','status');
  }finally{await browser.close();}
 },60000);
@@ -198,21 +198,21 @@ it.each(['chromium','webkit'] as const)('%s requires verified new-account MFA an
   await page.getByLabel('Confirm your password',{exact:true}).fill('synthetic-password');
   await page.getByRole('button',{name:'Set up an authenticator'}).click();
   await page.getByAltText('Authenticator setup QR code').waitFor();
-  expect(await page.getByRole('button',{name:'Verify & enable two-step sign-in'}).isDisabled()).toBe(true);
+  expect(await page.getByRole('button',{name:'Verify & enable 2FA'}).isDisabled()).toBe(true);
   await page.getByRole('checkbox').check();
   await page.getByLabel('Code from your authenticator').fill('000000');
-  await page.getByRole('button',{name:'Verify & enable two-step sign-in'}).click();
+  await page.getByRole('button',{name:'Verify & enable 2FA'}).click();
   await page.getByRole('alert').filter({hasText:'Invalid code'}).waitFor();
   expect(await page.locator('body').getAttribute('data-completed')).toBeNull();
   await page.reload();await page.getByRole('button',{name:'Set up an authenticator'}).waitFor();
   await page.getByLabel('Confirm your password',{exact:true}).fill('synthetic-password');
   await page.getByRole('button',{name:'Set up an authenticator'}).click();
   await page.getByRole('checkbox').check();await page.getByLabel('Code from your authenticator').fill('123456');
-  await page.getByRole('button',{name:'Verify & enable two-step sign-in'}).click();
+  await page.getByRole('button',{name:'Verify & enable 2FA'}).click();
   await page.waitForFunction(()=>document.body.dataset.completed==='true');
   expect(verifications).toBe(2);
-  await page.reload();await page.getByText('Two-step sign-in is enabled and required for this account.').waitFor();
-  expect(await page.getByRole('button',{name:'Disable two-step sign-in'}).count()).toBe(0);
+  await page.reload();await page.getByText('2FA is enabled and required for this account.').waitFor();
+  expect(await page.getByRole('button',{name:'Disable 2FA'}).count()).toBe(0);
   failStatus=true;await page.reload();await page.getByRole('alert').filter({hasText:'Could not check'}).waitFor();
   expect(await page.getByRole('button',{name:'Continue to Porchday'}).count()).toBe(0);
  }finally{await browser.close();}

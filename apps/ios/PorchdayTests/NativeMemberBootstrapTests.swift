@@ -65,7 +65,7 @@ final class NativeMemberBootstrapTests: XCTestCase {
     @MainActor func testRequiredMfaRestoreShowsEnrollmentWithoutUnlockingVault() async {
         let model = AppModel()
         await model.restore(bootstrapRequest: { _ in
-            throw PorchError.api(code: "MFA_SETUP_REQUIRED", message: "Set up two-step sign-in", details: .null)
+            throw PorchError.api(code: "MFA_SETUP_REQUIRED", message: "Set up 2FA", details: .null)
         })
         XCTAssertTrue(model.needsMfaSetup)
         XCTAssertFalse(model.needsTwoFactor)
