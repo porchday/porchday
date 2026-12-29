@@ -2547,8 +2547,10 @@ body
 
 /* The card gap supplies auth form spacing; avoid adding the legacy top margin. */
 .auth-layout.auth-simple .auth-card form { margin-top: 0; }
-.auth-layout.auth-simple .field input[aria-invalid="true"] { border: 2px solid #b63b36; }
-.auth-layout.auth-simple .field-error { color: #b63b36; font-size: 1rem; line-height: 1.5; }
+.auth-layout.auth-simple { --auth-error: #b63b36; }
+:root[data-color-scheme="dark"] .auth-layout.auth-simple { --auth-error: #ff9993; }
+.auth-layout.auth-simple .field input[aria-invalid="true"] { border-color: var(--auth-error); }
+.auth-layout.auth-simple .field-error { color: var(--auth-error); font-size: 1rem; line-height: 1.5; }
 
 /* Trim the mark asset's leading transparent area so the visible lockup centers. */
 .auth-header .homemade-sign .logo .logo-mark {
@@ -2561,3 +2563,13 @@ body
 .field-input-prefixed { position: relative; }
 .field-input-prefixed > span { position: absolute; inset-inline-start: 12px; top: 50%; transform: translateY(-50%); pointer-events: none; }
 .field-input-prefixed > input { width: 100%; padding-inline-start: 32px; }
+
+/* One inset focus edge, rather than a detached frame around the field. */
+.auth-layout.auth-simple .field input:focus-visible {
+  outline: 2px solid var(--pine);
+  outline-offset: -2px;
+  box-shadow: none;
+}
+.auth-layout.auth-simple .field input[aria-invalid="true"]:focus-visible {
+  outline-color: var(--auth-error);
+}
