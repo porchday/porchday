@@ -68,6 +68,13 @@ export function Landing() {
     <PublicFooter member />
   </>;
 }
+function AuthNavigation() {
+  return <nav className="auth-bottom auth-navigation" aria-label="Account help">
+    <div className="auth-secondary-links"><a href="/login">Log in</a><span aria-hidden="true">·</span><a href="/join">Join Porchday</a></div>
+    <div className="auth-secondary-links"><a href="/verify">Resend email verification</a><span aria-hidden="true">·</span><a href="/stolen-account">My account was stolen</a></div>
+  </nav>;
+}
+
 export function AuthPage({
   mode,
   onSignedIn,
@@ -442,22 +449,7 @@ export function AuthPage({
               <ActionFeedback error={action.error} notice={action.notice}/>
             </form>
           )}
-          {!done && verificationState !== "verified" && <div className="auth-bottom">
-            {join ? (
-              <span>
-                Already have an account? <a href="/login">Log in</a>
-              </span>
-            ) : (
-              <span>
-                Have an invitation? <a href="/join">Join Porchday</a>
-              </span>
-            )}
-            {join ? <a href="/stolen-account">My account was stolen</a> : <div className="auth-secondary-links">
-              <a href="/verify">Resend email verification</a>
-              <span aria-hidden="true">·</span>
-              <a href="/stolen-account">My account was stolen</a>
-            </div>}
-          </div>}
+          <AuthNavigation />
         </section>
       </main>
     </>
@@ -560,9 +552,7 @@ export function StolenAccount() {
         <p>
           <a href="/recovery">Resume an existing recovery case</a>
         </p>
-        <p>
-          <a href="/login">Return to log in</a>
-        </p>
+        <AuthNavigation />
       </main>
       <PublicFooter />
     </>

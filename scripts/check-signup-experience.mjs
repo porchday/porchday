@@ -86,7 +86,7 @@ for(const [engine,driver] of Object.entries({chromium,webkit})){
   assert.equal(await page.getByLabel('Email address',{exact:true}).inputValue(),'synthetic@example.test');
   result='verified';await page.goto('https://porchday.org/login?verification=1');
   await page.getByRole('heading',{name:'Email verified',exact:true}).waitFor();
-  assert.equal(await page.getByRole('link',{name:'Join Porchday'}).count(),0);
+  assert.equal(await page.getByRole('link',{name:'Join Porchday'}).count(),1);
   for(const state of ['used','expired','invalid','unavailable',null]){
    result=state;await page.goto('https://porchday.org/login?verification=1');
    await page.getByRole('link',{name:'Send a new verification email'}).waitFor();

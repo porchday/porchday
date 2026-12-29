@@ -2583,3 +2583,11 @@ body
   .auth-secondary-links { flex-direction: column; }
   .auth-secondary-links > span { display: none; }
 }
+
+.auth-layout.auth-simple .auth-navigation, .auth-navigation {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  text-align: center;
+}
