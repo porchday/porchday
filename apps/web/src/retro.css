@@ -2549,3 +2549,11 @@ body
 .auth-layout.auth-simple .auth-card form { margin-top: 0; }
 .auth-layout.auth-simple .field input[aria-invalid="true"] { border: 2px solid #b63b36; }
 .auth-layout.auth-simple .field-error { color: #b63b36; font-size: 1rem; line-height: 1.5; }
+
+/* Trim the mark asset's leading transparent area so the visible lockup centers. */
+.auth-header .homemade-sign .logo .logo-mark {
+  width: 52.86px;
+  height: 66.5px;
+  mask-size: 66.5px 66.5px;
+  mask-position: -13.64px center;
+}
