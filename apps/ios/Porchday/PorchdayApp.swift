@@ -151,7 +151,6 @@ struct LoginView: View {
                                 } }
                             }.disabled(busy || context.date < resendAfter)
                         }
-                        DisclosureGroup("Wrong email address?") { Text("Ask your inviter to send a new invitation to the right address.") }
                         Button("I’ve verified my email — log in") { awaitingVerification = false; info = "" }
                     }
                 }

@@ -68,9 +68,9 @@ export function Landing() {
     <PublicFooter member />
   </>;
 }
-function AuthNavigation() {
+function AuthNavigation({ login = false }: { login?: boolean }) {
   return <nav className="auth-bottom auth-navigation" aria-label="Account help">
-    <div className="auth-secondary-links"><a href="/login">Log in</a><span aria-hidden="true">·</span><a href="/join">Join Porchday</a></div>
+    <span>{login ? <>Have an invitation? <a href="/join">Join Porchday</a></> : <>Already have an account? <a href="/login">Log in</a></>}</span>
     <div className="auth-secondary-links"><a href="/verify">Resend email verification</a><span aria-hidden="true">·</span><a href="/stolen-account">My account was stolen</a></div>
   </nav>;
 }
@@ -298,7 +298,7 @@ export function AuthPage({
                 <p>Follow the link, then come back to log in.</p>
                 <p className="small-copy">Can’t find it? Check your spam folder.</p>
                 <Button busy={action.busy} disabled={now < resendAt} onClick={resend}>{now < resendAt ? `Resend available in ${Math.ceil((resendAt - now) / 1000)}s` : "Resend verification email"}</Button><ActionFeedback error={action.error} notice={action.notice}/>
-                <details className="verification-help"><summary>Wrong email address?</summary><p>Ask your inviter to send a new invitation to the right address.</p></details>
+                {verify && <button type="button" className="text-button" onClick={() => setDone(false)}>Use a different email address</button>}
               </>}
               <a className="button primary" href="/login">
                 {join || verify ? "I’ve verified my email — log in" : "Back to log in"}
@@ -471,7 +471,7 @@ export function AuthPage({
               <ActionFeedback error={action.error} notice={action.notice}/>
             </form>
           )}
-          <AuthNavigation />
+          <AuthNavigation login={mode === "login"} />
         </section>
       </main>
     </>
