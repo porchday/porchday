@@ -1,3 +1,4 @@
+import {registerAttachmentInteractionRoutes} from "./attachment-interactions";
 import {registerKeyRecovery,KeyRecoveryError} from './key-recovery';
 import {registerNotificationPreviewRoutes,notificationPreviewSchema,storeNotificationPreview} from './notification-previews';
 import {registerFeedReadRoutes} from './social-feed-read';
@@ -79,12 +80,14 @@ async function checkEnvelope(db: Db, member: string, envelope: Pick<EncryptedEnv
     historyPostId?: string;
     historySourceRevision?: number;
     photoInteractionId?: string;
+    photoInteractionParentId?: string;
+    photoInteractionRevision?: number;
     photoGrantId?: string;
     photoRefreshId?: string;
     albumChange?: { memberId: string; role: "read" | "add" | "admin" | null };
 } = {}) {
     const e = envelope.context;
-    if (e.audience === "photo" && (!options.photoInteractionId || !["comment","reaction"].includes(kind) || e.parentId !== options.photoInteractionId || e.groupId !== null || e.revision !== 1)) fail("ENVELOPE_CONTEXT");
+    if (e.audience === "photo" && (!options.photoInteractionId || !["comment","reaction"].includes(kind) || e.parentId !== (options.photoInteractionParentId ?? options.photoInteractionId) || e.groupId !== null || e.revision !== (options.photoInteractionRevision ?? 1))) fail("ENVELOPE_CONTEXT");
     if (options.photoInteractionId && e.audience !== "photo") fail("ENVELOPE_CONTEXT");
     if (e.audience === "album" && !["album", "media", "photo"].includes(kind)) fail("ENVELOPE_CONTEXT");
     if ((kind === 'report') !== (e.audience === 'moderators'))
@@ -186,6 +189,7 @@ export function createSocialRoutes() {
     registerKeyRecovery(app);
     registerPhotoRoutes(app,{tx,body,fail,id,writeAllowed,checkEnvelope});
     registerPhotoInteractionRoutes(app,{tx,body,fail,id,writeAllowed,checkEnvelope});
+    registerAttachmentInteractionRoutes(app,{tx,body,fail,id,writeAllowed,checkEnvelope});
     registerAlbumRoutes(app,{tx,body,fail,id,writeAllowed,checkEnvelope});
     registerCalendarRoutes(app,{tx,body,fail,id,writeAllowed,checkEnvelope});
     registerEmojiRoutes(app,{tx,body,fail,id,writeAllowed,checkEnvelope});

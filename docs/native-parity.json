@@ -31,6 +31,8 @@
         "docs/native-parity.md#feed-photo-swipe-navigation",
         "docs/native-parity.md#inline-recovery-identity-confirmation",
         "apps/web/test/photo-gallery-browser.test.ts",
+        "apps/web/test/gallery-conversation-browser.test.ts",
+        "apps/api/test/independent-photos.http.test.ts",
         "docs/native-parity.md#health-check-transport-and-storage-resilience--november-15",
         "docs/native-parity.md#stale-multi-step-privacy-admission-recovery--november-16",
         "docs/native-parity.md#private-operator-health-dashboard--november-16",
@@ -102,12 +104,19 @@
         "docs/native-parity.md#feed-photo-swipe-navigation",
         "docs/native-parity.md#inline-recovery-identity-confirmation",
         "apps/web/test/photo-gallery-browser.test.ts",
+        "apps/web/test/gallery-conversation-browser.test.ts",
+        "apps/api/test/independent-photos.http.test.ts",
         "docs/native-parity.md#incident-review-readback",
         "docs/evidence/unified-theme-picker-2026-11-30.md",
         "docs/native-parity.md#readiness-issue-evidence",
         "docs/native-parity.md#monitor-scheduling-diagnostics--december-23",
         "docs/native-parity.md#recovered-incident-notice-coalescing--december-25",
-        "docs/native-parity.md#media-card-actions-and-square-photo-grids--december-28"
+        "docs/native-parity.md#media-card-actions-and-square-photo-grids--december-28",
+        "docs/native-parity.md#bounded-post-photo-mosaics--december-28",
+        "apps/web/test/photo-viewer-layout-browser.test.ts",
+        "docs/native-parity.md#vertical-photo-browsing-and-conversations--december-28",
+        "docs/native-parity.md#photo-comment-behavior-parity--december-28",
+        "scripts/check-photo-interactions.mjs"
       ],
       "implementation": {
         "ios": "implemented",
@@ -190,7 +199,12 @@
         "docs/native-parity.md#readiness-issue-evidence",
         "docs/native-parity.md#monitor-scheduling-diagnostics--december-23",
         "docs/native-parity.md#recovered-incident-notice-coalescing--december-25",
-        "docs/native-parity.md#media-card-actions-and-square-photo-grids--december-28"
+        "docs/native-parity.md#media-card-actions-and-square-photo-grids--december-28",
+        "docs/native-parity.md#bounded-post-photo-mosaics--december-28",
+        "apps/web/test/photo-viewer-layout-browser.test.ts",
+        "docs/native-parity.md#vertical-photo-browsing-and-conversations--december-28",
+        "docs/native-parity.md#photo-comment-behavior-parity--december-28",
+        "scripts/check-photo-interactions.mjs"
       ],
       "implementation": {
         "ios": "implemented",

@@ -1,3 +1,10 @@
+import {CommentCount} from './CommentCount';
+import {CommentInput} from "./CommentInput";
+import {ReportDialog} from "./ReportDialog";
+export {ReportDialog} from "./ReportDialog";
+import {PostConversation} from "./PostConversation";
+import {GalleryConversation} from "./GalleryConversation";
+import {PostPhotoMosaic} from "./PostPhotoMosaic";
 import {PhotoGallery,usePhotoGallery} from './PhotoGallery';
 import {CachedEncryptedPhoto} from "./CachedEncryptedPhoto";
 import {causeOf} from './causal-links';
@@ -889,6 +896,7 @@ export function PostCard({
       loadDetails(false).catch(() => {});
     }
   }, [detailScope, cardNear, expanded]);
+  useEffect(()=>{const changed=(event:Event)=>{const detail=(event as CustomEvent).detail;if(detail?.kind==="post"&&detail.id===row.id)void loadDetails().catch(()=>{});};window.addEventListener("porchday:conversation-changed",changed);return()=>window.removeEventListener("porchday:conversation-changed",changed);},[detailScope]);
   const expiry = row.effective_expires_at || row.expires_at;
   useEffect(() => {
     const element = readableRef.current;
@@ -1098,13 +1106,13 @@ export function PostCard({
           <Tags value={content.tags}/>
           {row.on_behalf_of && <p className="muted">Posted on behalf of {validTags(content.tags).find(t=>t.kind==="child"&&t.id===row.on_behalf_of)?.label||"a child"} by @{row.author_handle||"the author"}.</p>}
           {content.media && (
-            <PhotoGallery inherit sources={[{id:row.id,photos:async()=>content.media!.map(media=>({media}))}]}><div
-              className={`post-photos photos-${Math.min(content.media.length, 3)}`}
-            >
-              {content.media.map((media) => (
-                <EncryptedPhoto key={media.id} media={media} />
-              ))}
-            </div></PhotoGallery>
+            <PhotoGallery inherit sources={[{id:row.id,header:()=> <PostConversation postId={row.id} summary/>,discussion:mediaId=> <GalleryConversation postId={row.id} mediaId={mediaId} onlyPhoto/>,photos:async()=>content.media!.map(media=>({media}))}]}>
+              {content.media.length>1&&content.media.every(media=>!isVideo(media.mime))
+                ? <PostPhotoMosaic media={content.media}/>
+                : <div className={`post-photos photos-${Math.min(content.media.length, 3)}`}>
+                    {content.media.map(media=><EncryptedPhoto key={media.id} media={media}/>)}
+                  </div>}
+            </PhotoGallery>
           )}
         </>
       )}
@@ -1124,8 +1132,7 @@ export function PostCard({
           }}
         >
           <Icon name="comment" size={18} />
-          {details?.comments?.length || row.comment_count || ""}{" "}
-          <span>Comment</span>
+          <CommentCount count={details?.comments?.length ?? row.comment_count ?? 0}/>
         </button>
       </div>
       {showComments && (
@@ -1834,156 +1841,15 @@ function CommentComposer({
       />
       <div className="comment-compose-row">
         <MemberAvatar memberId={vault.member.id} name={vault.member.handle} size="small" />
-        <label className="sr-only" htmlFor={`comment-${parent.id}`}>
-          {reply ? "Write a reply" : "Write a comment"}
-        </label>
-        <textarea data-diagnostic-input="social-text"
-          id={`comment-${parent.id}`}
-          value={text}
-          onChange={(e) => setText(e.target.value)}
-          maxLength={5000}
-          rows={2}
-          placeholder={reply ? "Write a reply…" : "Write a comment…"}
-          required
-        />
+        <CommentInput label={reply ? "Write a reply" : "Write a comment"} value={text} onChange={setText} reply={reply} busy={action.busy} submitLabel={reply ? "Reply" : "Comment"}/>
       </div>
       <TagPicker text={text} value={tags} onChange={setTags} disabled={action.busy}/>
       <Alert>{action.error}</Alert>
       <div className="comment-compose-footer">
         <TimerSelect value={timer} onChange={setTimer} parent={ack} />
-        <Button
-          variant="primary compact"
-          busy={action.busy}
-          disabled={!text.trim()}
-        >
-          {reply ? "Reply" : "Comment"}
-          <Icon name="arrow" size={15} />
-        </Button>
+
       </div>
     </form>
-  );
-}
-export function ReportDialog({
-  row,
-  content,
-  onClose,
-  returnFocusRef,
-}: {
-  row: SocialObject;
-  content: Content | null;
-  onClose: () => void;
-  returnFocusRef?: React.RefObject<HTMLElement | null>;
-}) {
-  const vault = useVault();
-  const [reason, setReason] = useState("harassment");
-  const [description, setDescription] = useState("");
-  const [disclose, setDisclose] = useState(false);
-  const [done, setDone] = useState(false);
-  const action = useAction();
-  async function submit(e: React.FormEvent) {
-    e.preventDefault();
-    await action.run(async () => {
-      let evidence: EncryptedEnvelope | undefined;
-      if (disclose) {
-        evidence = await vault.seal(
-          {
-            selectedText: content?.text || "",
-            description,
-            sourceId: row.id,
-            sourceAuthorId: row.author_id,
-          },
-          { kind: "report", audience: "moderators", parentId: row.id },
-        );
-      }
-      await post("/reports", {
-        target_member: row.author_id,
-        target_id: row.id,
-        reason,
-        evidence_envelope: evidence || null,
-        evidence_disclosed: !!evidence,
-      });
-      setDone(true);
-    });
-  }
-  return (
-    <Modal
-      title="Tell us what’s wrong"
-      onClose={onClose}
-      returnFocusRef={returnFocusRef}
-    >
-      {done ? (
-        <>
-          <Alert success>
-            Your report was received. A moderator can review the information you
-            chose to share.
-          </Alert>
-          <Button variant="primary" autoFocus onClick={onClose}>
-            Done
-          </Button>
-        </>
-      ) : (
-        <form className="form-stack" onSubmit={submit}>
-          <p>
-            Reporting shares information with authorized moderators. They cannot
-            otherwise read private content.
-          </p>
-          <label className="field">
-            <span>What’s the concern?</span>
-            <select value={reason} onChange={(e) => setReason(e.target.value)}>
-              <option value="harassment">Harassment or threats</option>
-              <option value="agent">An AI agent or automated account</option>
-              <option value="impersonation">Impersonation</option>
-              <option value="spam">Spam or commercial promotion</option>
-              <option value="safety">Safety or exploitation</option>
-              <option value="other">Something else</option>
-            </select>
-          </label>
-          <label className="field">
-            <span>Anything else?</span>
-            <textarea data-diagnostic-input="social-text"
-              value={description}
-              onChange={(e) => setDescription(e.target.value)}
-              maxLength={1000}
-              rows={3}
-              placeholder="Do not include passwords, recovery secrets, or other people’s private details."
-            />
-          </label>
-          {
-            <label className="check-field">
-              <input
-                type="checkbox"
-                checked={disclose}
-                onChange={(e) => setDisclose(e.target.checked)}
-              />
-              <span>
-                Disclose my description and any readable selected text,
-                encrypted for moderators.
-              </span>
-            </label>
-          }
-          <div className="report-preview">
-            <strong>What will be shared</strong>
-            <p>
-              Category, the content reference, author reference, and your
-              reporter identity.
-              {!disclose &&
-                " Your description is not sent unless you choose to disclose encrypted evidence."}
-            </p>
-            {disclose && (
-              <blockquote>{String(content?.text || "(No text)")}</blockquote>
-            )}
-            <small>
-              Photos, unrelated comments, and other private content are not
-              included.
-            </small>
-          </div>
-          <Alert>{action.error}</Alert>
-          <Button variant="primary" busy={action.busy}>
-            Send report
-          </Button>
-        </form>
-      )}
-    </Modal>
   );
 }
 

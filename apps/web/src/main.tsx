@@ -42,8 +42,6 @@ const HealthDashboard=React.lazy(()=>import("./HealthDashboard"));
 import { StaffConsole, StaffEntry } from "./Staff";
 import { Appeals } from "./Appeals";
 import { signOutSafely } from "./logout";
-import { BackgroundControls } from "./BackgroundControls";
-import { ColorSchemeControls } from "./ColorSchemeControls";
 import { canonicalNavigation } from "./domain-navigation";
 import { initSiteAppearance } from "./site-appearance";
 import { initColorScheme } from "./color-scheme";
@@ -467,10 +465,6 @@ function AppShell({
         )}
         {shareVisited.current&&vault.member.status!=="suspended"&&<div hidden={path!=="/share"} key={"persistent-share-"+vault.member.id}><div className="page-heading mobile-tab-heading"><h1>Share</h1></div><Composer shareTabs initialAlbum={new URLSearchParams(location.search).get("album")||undefined} onPosted={published=>{if(published){setPublishedPost(published);navigateAfterSaves("/");}window.dispatchEvent(new Event("porchday:posts-shared"));}}/></div>}
         <React.Fragment key={routeKey}>{content}</React.Fragment>
-        <footer className="member-appearance-footer">
-          <ColorSchemeControls />
-          <BackgroundControls />
-        </footer>
       </main>
       <aside className="right-rail">
         <div className="rail-date">
