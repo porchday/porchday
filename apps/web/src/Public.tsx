@@ -244,7 +244,7 @@ export function AuthPage({
             {join
               ? invitationContext
                 ? `You’re invited to Porchday—a little space for you and your people.${invitationContext.expiresAt ? ` Your invitation expires ${invitationExpiryLabel(invitationContext.expiresAt)}.` : " Let’s get your account set up."}`
-                : "A little space for you and your people."
+                : "A little space for you and your people. Open your invitation link or enter your code to get started."
               : forgot
                 ? "We’ll email a reset link if there’s an eligible account. Your encryption recovery secret is separate."
                 : reset
@@ -253,6 +253,7 @@ export function AuthPage({
                     ? "Open the verification link in your email to continue."
                     : verificationState === "verified" ? "Log in to finish setup. If you opened this link on another device, you can return to the Porchday app to log in." : ""}
           </p>}
+          {!done && join && <p className="signup-about">No ads, algorithms, or influencers. Non-profit. <a href="https://github.com/porchday/porchday" target="_blank" rel="noreferrer">Open source</a> under the <a href="https://github.com/porchday/porchday/blob/main/LICENSE" target="_blank" rel="noreferrer">Apache 2.0 license</a>.</p>}
           {done ? (
             <div className="form-success">
               <Icon name="mail" size={35} />
@@ -333,7 +334,7 @@ export function AuthPage({
               )}
               {join && !invitationContext && <>
                 <Field label="Invitation code" error={invitationError} value={invite} onChange={e => setInvite(e.target.value.trim())} autoComplete="off" required />
-                {!invitationError && <p role="status">{invite ? "Checking your invitation…" : "Open your invitation link or enter its code to get started."}</p>}
+                {!invitationError && invite && <p role="status">Checking your invitation…</p>}
               </>}
               {!reset && !secondFactor && (!join || !!invitationContext) && (
                 <Field

@@ -41,7 +41,7 @@ for(const [engine,driver] of Object.entries({chromium,webkit})){
   await page.goto('https://porchday.org/join#invite=synthetic-invitation-for-browser-test');
   try { await page.getByText(/You’re invited to Porchday/).waitFor({timeout:10000}); } catch(error) { console.log(await page.locator('body').innerText(),errors); throw error; }
   assert.match(await page.locator('main').innerText(),/only new posts and photos after you connect/);
-  assert.match(await page.locator('.auth-card > p').innerText(),/Dec 1, 2026(?:,| at) 11:30 AM/);
+  assert.match(await page.locator('.auth-card > p').first().innerText(),/Dec 1, 2026(?:,| at) 11:30 AM/);
   assert.equal(await page.getByLabel('Invitation code',{exact:true}).count(),0);
   assert.equal(await page.getByText('Use a different invitation code').count(),0);
   assert.equal(await page.getByLabel('Email address',{exact:true}).inputValue(),'synthetic@example.test');
