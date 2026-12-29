@@ -85,6 +85,9 @@ export function rollbackOperationId(operationId:string):string{
 export async function recoverDeployment(plan:DeploymentPlan,journal:RecoveryJournal,ports:DeploymentPorts,options:{sleep?:(ms:number)=>Promise<void>;monitorRecoveryObservation?:boolean;promotionAllowed?:()=>boolean;rollbackUnfinalizedComplete?:boolean}={}):Promise<RecoveryResult>{
  if(options.monitorRecoveryObservation!==undefined&&(options.monitorRecoveryObservation!==true||!recoveryTarget(plan.worker).monitor))throw new RecoveryError('DEPLOYMENT_MONITOR_RECOVERY_SCOPE_INVALID');
  const monitorRecoveryObservation=options.monitorRecoveryObservation===true;
+ // Three full asset checks, propagation delays, and browser acceptance need a
+ // finite two-minute window. Provider-write deadlines remain unchanged.
+ const verificationMs=plan.assetManifests?120000:45000;
  const promotionAllowed=options.promotionAllowed??(()=>true);
  const rollbackUnfinalizedComplete=options.rollbackUnfinalizedComplete===true;
  const assertPromotion=()=>{if(!promotionAllowed())throw new RecoveryError('DEPLOYMENT_CONTINUITY_FAILED');};
@@ -114,7 +117,7 @@ export async function recoverDeployment(plan:DeploymentPlan,journal:RecoveryJour
  const lateRollback=state!.phase==='complete'&&rollbackUnfinalizedComplete&&!promotionAllowed();
  if(state!.phase==='candidate-observed'||lateRollback){
   const observed=await observe();if(!observed)return 'observation-unavailable';if(!candidate(observed)||observed.deploymentId!==state!.candidateDeploymentId)return 'concurrent-change';
-  let health:'healthy'|'unhealthy'|'unknown';try{health=!lateRollback&&promotionAllowed()?await bounded(monitorRecoveryObservation?120000:45000,signal=>ports.verify(plan.candidateVersion,signal)):'unhealthy';if(!promotionAllowed())health='unhealthy';}catch{health='unknown';}
+  let health:'healthy'|'unhealthy'|'unknown';try{health=!lateRollback&&promotionAllowed()?await bounded(monitorRecoveryObservation?120000:verificationMs,signal=>ports.verify(plan.candidateVersion,signal)):'unhealthy';if(!promotionAllowed())health='unhealthy';}catch{health='unknown';}
   if(health!=='healthy'&&health!=='unhealthy')return 'verification-unavailable';
   if(health==='healthy'){
    const after=await observe();if(!after)return 'observation-unavailable';if(!candidate(after)||after.deploymentId!==state!.candidateDeploymentId)return 'concurrent-change';
@@ -127,7 +130,7 @@ export async function recoverDeployment(plan:DeploymentPlan,journal:RecoveryJour
  if(state!.phase==='rollback-intent'){
   const observed=await observe(x=>!candidate(x)||x.deploymentId!==state!.candidateDeploymentId);if(!observed)return 'observation-unavailable';
   if(candidate(observed)&&observed.deploymentId===state!.candidateDeploymentId)return 'rollback-unconfirmed';if(!restored(observed))return 'concurrent-change';
-  let health:'healthy'|'unhealthy'|'unknown';try{health=await bounded(45000,signal=>ports.verify(plan.baselineVersion,signal));}catch{health='unknown';}
+  let health:'healthy'|'unhealthy'|'unknown';try{health=await bounded(verificationMs,signal=>ports.verify(plan.baselineVersion,signal));}catch{health='unknown';}
   if(health!=='healthy')return 'verification-unavailable';
   const after=await observe();if(!after)return 'observation-unavailable';if(!restored(after)||after.deploymentId!==observed.deploymentId)return 'concurrent-change';
   await advance('rolled-back',{rollbackDeploymentId:observed.deploymentId});return 'rolled-back';

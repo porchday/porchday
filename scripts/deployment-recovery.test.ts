@@ -18,6 +18,24 @@ function fixture(){
 }
 afterEach(()=>vi.useRealTimers());
 describe('deployment recovery',()=>{
+ it('allows bounded asset propagation and browser verification beyond 45 seconds',async()=>{
+  vi.useFakeTimers();const f=fixture(),p={...plan,assetManifests:{candidate:'c'.repeat(64),baseline:'d'.repeat(64)}};
+  f.ports.verify=vi.fn(async()=>{await new Promise(resolve=>setTimeout(resolve,60000));return 'healthy';});
+  const pending=recoverDeployment(p,f.journal,f.ports);await vi.runAllTimersAsync();
+  expect(await pending).toBe('complete');expect(f.ports.deploy).toHaveBeenCalledTimes(1);
+ });
+ it('gives rollback assets the same convergence window',async()=>{
+  vi.useFakeTimers();const f=fixture(),p={...plan,assetManifests:{candidate:'c'.repeat(64),baseline:'d'.repeat(64)}};
+  f.ports.verify=vi.fn(async version=>{if(version===plan.candidateVersion)return 'unhealthy';await new Promise(resolve=>setTimeout(resolve,60000));return 'healthy';});
+  const pending=recoverDeployment(p,f.journal,f.ports);await vi.runAllTimersAsync();
+  expect(await pending).toBe('rolled-back');expect(f.ports.deploy).toHaveBeenCalledTimes(2);
+ });
+ it('still stops hung asset verification without replaying the write',async()=>{
+  vi.useFakeTimers();const f=fixture(),p={...plan,assetManifests:{candidate:'c'.repeat(64),baseline:'d'.repeat(64)}};let signal:AbortSignal|undefined;
+  f.ports.verify=vi.fn(async(_version,s)=>{signal=s;return new Promise(()=>{});});
+  const pending=recoverDeployment(p,f.journal,f.ports);await vi.advanceTimersByTimeAsync(119999);expect(signal?.aborted).toBe(false);
+  await vi.advanceTimersByTimeAsync(1);expect(await pending).toBe('verification-unavailable');expect(signal?.aborted).toBe(true);expect(f.ports.deploy).toHaveBeenCalledTimes(1);
+ });
  it('snapshots nested asset pins before asynchronous authorization',async()=>{
   const f=fixture(),input={...plan,assetManifests:{candidate:'c'.repeat(64),baseline:'d'.repeat(64)}},originalHash=deploymentPlanHash(input);
   f.ports.authorize=vi.fn(async received=>{input.assetManifests.candidate='e'.repeat(64);expect(received.assetManifests?.candidate).toBe('c'.repeat(64));});
