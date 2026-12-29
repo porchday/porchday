@@ -68,10 +68,10 @@ export function Landing() {
     <PublicFooter member />
   </>;
 }
-function AuthNavigation({ login = false }: { login?: boolean }) {
+function AuthNavigation({ login = false, onResend }: { login?: boolean; onResend?: React.MouseEventHandler<HTMLAnchorElement> }) {
   return <nav className="auth-bottom auth-navigation" aria-label="Account help">
     <span>{login ? <>Have an invitation? <a href="/join">Join Porchday</a></> : <>Already have an account? <a href="/login">Log in</a></>}</span>
-    <div className="auth-secondary-links"><a href="/verify">Resend email verification</a><span aria-hidden="true">·</span><a href="/stolen-account">My account was stolen</a></div>
+    <div className="auth-secondary-links"><a href="/verify" onClick={onResend}>Resend email verification</a><span aria-hidden="true">·</span><a href="/stolen-account">My account was stolen</a></div>
   </nav>;
 }
 
@@ -297,11 +297,8 @@ export function AuthPage({
               {(join || verify) && <>
                 <p>Open the email link to verify your address. If it hasn’t arrived, check your spam folder.</p>
                 <Button busy={action.busy} disabled={now < resendAt} onClick={resend}>{now < resendAt ? `Resend available in ${Math.ceil((resendAt - now) / 1000)}s` : "Resend verification email"}</Button><ActionFeedback error={action.error} notice={action.notice}/>
-                {verify && <button type="button" className="text-button" onClick={() => setDone(false)}>Correct email address</button>}
               </>}
-              <a className="button primary" href="/login">
-                {join || verify ? "Go to login" : "Back to log in"}
-              </a>
+              {!join && !verify && <a className="button primary" href="/login">Back to log in</a>}
             </div>
           ) : (
             <form onSubmit={submit}>
@@ -470,7 +467,7 @@ export function AuthPage({
               <ActionFeedback error={action.error} notice={action.notice}/>
             </form>
           )}
-          <AuthNavigation login={mode === "login"} />
+          <AuthNavigation login={mode === "login"} onResend={verify ? event => { event.preventDefault(); setDone(false); } : undefined} />
         </section>
       </main>
     </>
