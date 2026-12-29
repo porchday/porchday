@@ -2605,6 +2605,10 @@ body
 .mfa-enrollment .form-stack > p { margin: 0; }
 .mfa-enrollment .mfa-methods { display: grid; gap: 16px; min-width: 0; }
 .mfa-enrollment .mfa-methods > p { margin: 0; }
+.mfa-enrollment .mfa-primary-method, .mfa-enrollment .mfa-alternative-methods { display: grid; gap: 12px; min-width: 0; }
+.mfa-enrollment .mfa-primary-method > p { margin: 0; }
+.mfa-enrollment .mfa-alternative-methods { margin-top: 12px; }
+.mfa-enrollment .mfa-methods .button { width: 100%; }
 .mfa-enrollment .button { white-space: normal; }
 .mfa-enrollment details > .button, .mfa-enrollment details > img { margin-top: 12px; }
 .mfa-enrollment .mfa-setup-key { display: block; padding: 12px; border: 1px solid var(--line); overflow-wrap: anywhere; user-select: all; }

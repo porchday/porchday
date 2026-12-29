@@ -34,9 +34,11 @@ export function MfaEnrollment({ service, onComplete }: {
   const [error, setError] = useState("");
   const [copied, setCopied] = useState(false);
   const [verified, setVerified] = useState(false);
+  const [alternativesOpen, setAlternativesOpen] = useState(!service.passkey);
   const heading = useRef<HTMLHeadingElement>(null);
   const action = useAction();
   useEffect(() => { heading.current?.focus(); }, [step]);
+  useEffect(() => { if (!service.passkey) setAlternativesOpen(true); }, [service.passkey]);
   useEffect(() => {
     const update = () => setRemaining(Math.max(0, Math.ceil((retryAt - Date.now()) / 1000)));
     update();
@@ -98,14 +100,20 @@ export function MfaEnrollment({ service, onComplete }: {
     </> : step === "choose" ? <>
       <p>Add an extra layer of security to your account.</p>
       <div className="mfa-methods">
-        {service.passkey && <>
-          <Button variant="primary" busy={action.busy} onClick={() => run(async () => { await service.createPasskey(); await complete(); })}>Create a passkey</Button>
-          <p>Use your device’s face, fingerprint or PIN verification, or your password manager.</p>
-        </>}
-        {service.sms && <Button variant="outline" disabled={action.busy} onClick={() => choose("phone")}>Use a phone number</Button>}
-        {service.authenticator && <details>
+        {service.passkey && <div className="mfa-primary-method">
+          <p>Save a passkey on your device or in your password manager.</p>
+          <Button variant="primary" busy={action.busy} onClick={() => run(async () => {
+            try { await service.createPasskey(); }
+            catch (e) { setAlternativesOpen(true); throw e; }
+            await complete();
+          })}>Create a passkey</Button>
+        </div>}
+        {(service.sms || service.authenticator) && <details open={alternativesOpen} onToggle={e => setAlternativesOpen(e.currentTarget.open)}>
           <summary>Other options</summary>
-          <Button variant="quiet" disabled={action.busy} onClick={() => choose("authenticator")}>Use an authenticator app</Button>
+          <div className="mfa-alternative-methods">
+            {service.sms && <Button variant="outline" disabled={action.busy} onClick={() => choose("phone")}>Send me a text message instead</Button>}
+            {service.authenticator && <Button variant="outline" disabled={action.busy} onClick={() => choose("authenticator")}>Use an authenticator app</Button>}
+          </div>
         </details>}
         {!service.passkey && !service.sms && !service.authenticator && <p>Setup is temporarily unavailable. Try again later.</p>}
       </div>
