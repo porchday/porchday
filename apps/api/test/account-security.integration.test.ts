@@ -27,7 +27,7 @@ test.skipIf(!base)('MFA issues no session before second factor; backup codes and
   return response;
  };
  try{
-  await owner.query('INSERT INTO public.auth_user(id,name,email,"emailVerified") VALUES($1,$2,$3,true)',[id,'s_'+unique.slice(0,15),email]);
+  await owner.query('INSERT INTO public.auth_user(id,name,email,"emailVerified",mfa_required) VALUES($1,$2,$3,true,false)',[id,'s_'+unique.slice(0,15),email]);
   await owner.query('SELECT app.auth_provision_member($1::uuid,$2)',[id,'s_'+unique.slice(0,15)]);
   await owner.query('INSERT INTO public.auth_account(id,"accountId","providerId","userId",password) VALUES($1,$2,\'credential\',$2,$3)',[crypto.randomUUID(),id,await hashPassword(password)]);
   expect((await call('sign-in/email',{email,password})).status).toBe(200);

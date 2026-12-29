@@ -34,6 +34,7 @@ struct RootView: View {
             if model.deletionPhase == .accepted { AccountDeletionView() }
             else if model.loading && model.member == nil { ProgressView("Loading…") }
             else if model.needsTwoFactor { TwoFactorLoginView() }
+            else if model.needsMfaSetup { NavigationStack { AccountSecurityView(enrollmentRequired: true) } }
             else if let member = model.member {
                 if vault.unlocked || (member.access.restoresKeysLocally && vault.devices.isEmpty) { if !member.access.readsSocial || !vault.unlocked { NavigationStack { SettingsView() } } else { MainTabs(member: member) } } else { UnlockView(member: member) }
             } else { LoginView() }
@@ -152,6 +153,7 @@ struct LoginView: View {
                     }
                 }
                 if !awaitingVerification { Section(joining ? "Create account" : "Log in") {
+                    if joining { Text("New accounts require two-step sign-in. After verifying your email, set up an authenticator app and save sign-in backup codes.") }
                     TextField("Email address", text: $email).porchContentType(.emailAddress).porchKeyboard(.emailAddress).porchCapitalization(.never).autocorrectionDisabled()
                     SecureField("Password", text: $password).porchContentType(joining ? .newPassword : .password)
                     if joining { Text("Use the email address that received your invitation. After creating your account, verify your email, then log in to set up private sharing. If the invitation names a Friend or Family connection, verification creates it automatically. The email describes your inviter’s history choice. Your own sharing starts with full history; you can change your sharing choice or label, or disconnect later."); TextField("Public handle", text: $handle).porchCapitalization(.never).autocorrectionDisabled(); if invitationReady {

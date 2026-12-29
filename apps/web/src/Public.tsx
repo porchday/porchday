@@ -310,6 +310,7 @@ export function AuthPage({
               )}{" "}
               {join && (
                 <>
+                  <p>New accounts require two-step sign-in. After verifying your email, you’ll set up an authenticator app and save sign-in backup codes.</p>
                   <Field
                     label="Your handle"
                     help="Your public username. Use 3–24 letters, numbers, or underscores."

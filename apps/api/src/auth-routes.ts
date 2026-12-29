@@ -1,3 +1,4 @@
+import {readMfaPolicy} from './mfa-policy';
 import {recoveryConfirmationCookie} from './recent-auth';
 import {readVerificationResult,verificationRedirect} from './verification-result';
 import {logoutJournalTiming,measureJournalPhase} from './journal-timing';
@@ -37,6 +38,7 @@ const allowed = new Set([
   "sign-up/email",
   "sign-out",
   "get-session",
+  "mfa-status",
   "verify-email",
   "request-password-reset",
   "reset-password",
@@ -53,7 +55,7 @@ const allowed = new Set([
   "two-factor/verify-backup-code",
   "two-factor/generate-backup-codes",
 ]);
-const readRoutes = new Set(["get-session", "list-sessions", "verify-email"]);
+const readRoutes = new Set(["get-session", "mfa-status", "list-sessions", "verify-email"]);
 const freshSessionRoutes = new Set([
   "change-password",
   "change-email",
@@ -251,6 +253,10 @@ async function authorize(
       ["hold", "deleted", "deleting", "suspended"].includes(status)
     )
       reject("ACCOUNT_UNAVAILABLE", 403);
+    if(path==='two-factor/disable'||path==='two-factor/enable'){
+      const policy=await readMfaPolicy(pool,session.user.id);
+      if(policy.required&&(path==='two-factor/disable'||policy.enabled))reject('MFA_REQUIRED',403);
+    }
     return { memberId: session.user.id, sessionId: session.session.id, auth, journal: path !== "confirm-password" };
   }
   if (factorChecks.has(path)) {
@@ -353,6 +359,12 @@ authRoutes.all("/*", async (c) => {
           incoming.code.length < 1)
       )
         reject("INVALID_CODE");
+    }
+    if(path==='mfa-status'){
+      const session=await createAuth(c.env,physicalPool).api.getSession({headers:c.req.raw.headers});
+      if(!session?.user.emailVerified)reject('UNAUTHORIZED',401);
+      c.header('Cache-Control','no-store');
+      return c.json(await readMfaPolicy(physicalPool,session.user.id));
     }
     if (path === "invitation-policy") {
       const token = incoming.inviteCode;
@@ -536,7 +548,17 @@ authRoutes.all("/*", async (c) => {
               headers: request.headers,
               body: JSON.stringify({ ...incoming, revokeOtherSessions: true }),
             });
+          // A successful enrollment must not upgrade other password-only sessions.
+          let enrollmentSessions:string[]=[];
+          if(path==='two-factor/verify-totp'&&checked?.memberId){
+            const policy=await readMfaPolicy(pool,checked.memberId);
+            if(policy.required&&!policy.enabled)enrollmentSessions=(await pool.query('SELECT id FROM public.auth_session WHERE "userId"=$1',[checked.memberId])).rows.map(r=>r.id);
+          }
           const response = await auth.handler(request);
+          if(response.ok&&enrollmentSessions.length&&checked?.memberId){
+            const policy=await readMfaPolicy(pool,checked.memberId);
+            if(policy.enabled)await pool.query('DELETE FROM public.auth_session WHERE "userId"=$1 AND id=ANY($2::text[])',[checked.memberId,enrollmentSessions]);
+          }
           if (path === "change-password" && response.ok && memberToLock) {
             await pool.query(
               'DELETE FROM public.auth_session WHERE "userId"=$1',

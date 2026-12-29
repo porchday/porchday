@@ -16,7 +16,7 @@ let admin:Pool,owner:Pool,env:Env,ownerUrl='';
 type Person={id:string;handle:string;cookie:string};
 async function person():Promise<Person>{
  const id=randomUUID(),handle='b_'+id.replaceAll('-','').slice(0,16),session=randomUUID(),value=randomUUID();
- await owner.query('INSERT INTO public.auth_user(id,name,email,"emailVerified") VALUES($1,$2,$3,true)',[id,handle,id+'@example.test']);
+ await owner.query('INSERT INTO public.auth_user(id,name,email,"emailVerified",mfa_required) VALUES($1,$2,$3,true,false)',[id,handle,id+'@example.test']);
  await owner.query('SELECT app.auth_provision_member($1::uuid,$2)',[id,handle]);
  await owner.query('INSERT INTO public.auth_session(id,"expiresAt",token,"userId") VALUES($1,now()+interval\'7 days\',$2,$3)',[session,value,id]);
  return {id,handle,cookie:(await serializeSignedCookie('better-auth.session_token',value,env.BETTER_AUTH_SECRET)).split(';')[0]};

@@ -30,11 +30,12 @@ export const requireMember=createMiddleware<{Bindings:Env;Variables:Variables}>(
   if(prepared){const start=performance.now();await prepared.ready;c.get('requestTiming')?.record('auth_schema_wait',performance.now()-start);authSchemaGate.needsValidation(authSchemaGate.key(c.env));}
   const session=await measureFeedPhase(timing,'auth_session',()=>(prepared?.auth??createAuth(c.env,pool)).api.getSession({headers:c.req.raw.headers}));
   if(!session?.user.emailVerified)return c.json({error:{code:'UNAUTHORIZED',message:'Sign in with a verified account.'}},401);
-  const {rows}=await measureFeedPhase(timing,'auth_status',()=>pool.query('SELECT app.auth_member_status($1::uuid) AS status',[session.user.id]));
+  const {rows}=await measureFeedPhase(timing,'auth_status',()=>pool.query('SELECT app.auth_member_status($1::uuid) AS status,mfa_required,"twoFactorEnabled" FROM public.auth_user WHERE id=$1::text',[session.user.id]));
   const dataOnly = (c.req.method==='GET' && (/^\/api\/v1\/(me|devices|keys\/backup|owned-groups|emoji-library)$/.test(c.req.path)||/^\/api\/v1\/devices\/[a-f0-9-]{36}$/.test(c.req.path)))
    || /^\/api\/v1\/exports(?:\/|$)/.test(c.req.path)
    || (c.req.method==='DELETE' && (c.req.path==='/api/v1/account'||/^\/api\/v1\/groups\/[a-f0-9-]{36}$/.test(c.req.path)));
   if(!rows[0]?.status || ['hold','deleting','deleted','security_hold'].includes(rows[0].status) || (rows[0].status==='suspended'&&!dataOnly))return c.json({error:{code:'ACCOUNT_UNAVAILABLE',message:'This account is unavailable. Recovery and appeals remain available.'}},403);
+  if(rows[0].mfa_required&&!rows[0].twoFactorEnabled)return c.json({error:{code:'MFA_SETUP_REQUIRED',message:'Set up two-step sign-in to continue.'}},403);
   c.set('memberId',session.user.id);c.set('sessionId',session.session.id);c.set('authTime',await recoveryAuthTime(c,session.user.id,session.session.id,new Date(session.session.createdAt).getTime()));
   await next();
  } finally {if(!prepared)c.executionCtx.waitUntil(pool.end());}

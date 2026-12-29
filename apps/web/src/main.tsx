@@ -1,3 +1,4 @@
+import {MfaSettings} from './AccountSecurity';
 import {navigateAfterSaves} from "./ui";
 import type {PublishedPost} from "./Social";
 import {startAutomaticUpdates} from "./automatic-updates";
@@ -98,6 +99,7 @@ function App() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [restricted, setRestricted] = useState(false);
+  const [mfaRequired, setMfaRequired] = useState(false);
   const [online, setOnline] = useState(navigator.onLine);
   const [deletionReceipt, setDeletionReceipt] = useState<DeletionReceipt | null>(null);
   const [deletionCleanupBusy, setDeletionCleanupBusy] = useState(false);
@@ -110,6 +112,7 @@ function App() {
     setLoading(true);
     setError("");
     setRestricted(false);
+    setMfaRequired(false);
     try {
       const m = await get<Member>("/me?bootstrap=1");
       setMember(m);
@@ -117,7 +120,8 @@ function App() {
       setMember(null);
       if (e.status === 403 && e.code === "ACCOUNT_UNAVAILABLE")
         setRestricted(true);
-      if (e.status !== 401) setError(e.message);
+      if(e.status===403&&e.code==="MFA_SETUP_REQUIRED")setMfaRequired(true);
+      else if (e.status !== 401) setError(e.message);
     } finally {
       setLoading(false);
     }
@@ -171,6 +175,7 @@ function App() {
       setError(e instanceof Error ? e.message : "Sign-out was not confirmed.");
     }
     setMember(null);
+    setMfaRequired(false);
     navigate("/login");
   }
   async function retryConnection() {
@@ -228,6 +233,11 @@ function App() {
       </main>
     ) : restricted ? (
       <Appeals onLogout={signOut} />
+    ) : mfaRequired ? (
+      <main className="narrow-page form-stack"><Logo />
+        <MfaSettings required onEnabled={session} />
+        <Button variant="quiet" onClick={signOut}>Sign out</Button>
+      </main>
     ) : !member ? (
       <>
         <AuthPage

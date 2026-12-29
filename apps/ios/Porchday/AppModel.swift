@@ -5,6 +5,7 @@ import Combine
     @Published var member: Member?
     @Published var loading = true
     @Published var needsTwoFactor = false
+    @Published var needsMfaSetup = false
     @Published var error: String?
     @Published var notice: String?
     @Published var deepLinkPost: String?
@@ -54,7 +55,8 @@ import Combine
         catch {
             guard restoreGeneration == attempt, authenticationGeneration == expectedGeneration else { return }
             cancelHistoricalPostSharing(); member = nil; vault.clear()
-            self.error = NativeMemberBootstrap.isSignedOut(error) ? nil : error.localizedDescription
+            if case PorchError.api(code: "MFA_SETUP_REQUIRED", message: _, details: _) = error { needsMfaSetup = true; needsTwoFactor = false; self.error = nil }
+            else { needsMfaSetup = false; self.error = NativeMemberBootstrap.isSignedOut(error) ? nil : error.localizedDescription }
         }
     }
     func signIn(email: String, password: String) async throws {
@@ -62,10 +64,15 @@ import Combine
         if result["twoFactorRedirect"].boolean { needsTwoFactor = true; return }
         try await finishSignIn()
     }
-    func acceptAuthenticatedMember(_ member: Member) { cancelHistoricalPostSharing(); historySharingNeedsRetry = false; historySharingNotice = nil; authenticationGeneration += 1; deletionPhase = .idle; self.member = member; needsTwoFactor = false }
+    func acceptAuthenticatedMember(_ member: Member) { cancelHistoricalPostSharing(); historySharingNeedsRetry = false; historySharingNotice = nil; authenticationGeneration += 1; deletionPhase = .idle; self.member = member; needsTwoFactor = false; needsMfaSetup = false }
     func finishSignIn() async throws {
         let generation = authenticationGeneration
-        let bootstrap = try await NativeMemberBootstrap.fetch { try await self.api.social($0) }
+        let bootstrap: NativeMemberBootstrap
+        do { bootstrap = try await NativeMemberBootstrap.fetch { try await self.api.social($0) } }
+        catch PorchError.api(code: "MFA_SETUP_REQUIRED", message: _, details: _) {
+            guard authenticationGeneration == generation else { throw CancellationError() }
+            cancelHistoricalPostSharing(); vault.clear(); member = nil; needsTwoFactor = false; needsMfaSetup = true; return
+        }
         guard authenticationGeneration == generation else { throw CancellationError() }
         acceptAuthenticatedMember(bootstrap.member)
         let acceptedGeneration = authenticationGeneration
@@ -79,7 +86,7 @@ import Combine
         profileInitialization?.task.cancel(); profileInitialization = nil
         cancelHistoricalPostSharing(); historySharingNotice = nil; historySharingNeedsRetry = false
         await NativeNotifications.shared.signOut(model: self)
-        _ = try? await api.auth("sign-out", body: .object([:])); await api.clearSession(); vault.clear(); SecureStore.clear(); clearTemporaryArchives(); member = nil; needsTwoFactor = false
+        _ = try? await api.auth("sign-out", body: .object([:])); await api.clearSession(); vault.clear(); SecureStore.clear(); clearTemporaryArchives(); member = nil; needsTwoFactor = false; needsMfaSetup = false
     }
     /// A wallpaper is cosmetic: enrollment and access stay successful if this save is unavailable.
     func initializeProfileWallpaper() async {
