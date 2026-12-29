@@ -163,6 +163,7 @@ export function AuthPage({
           loginDestination(returnTo),
         );
       } else if (join) {
+        if (!invitationContext) return;
         await auth("sign-up/email", {
           email,
           password,
@@ -321,7 +322,12 @@ export function AuthPage({
                   </div>
                 )
               )}
-              {!reset && !secondFactor && (
+              {join && !invitationContext && <>
+                <Alert>{invitationError}</Alert>
+                <Field label="Invitation code" value={invite} onChange={e => setInvite(e.target.value.trim())} autoComplete="off" required />
+                {!invitationError && <p role="status">{invite ? "Checking your invitation…" : "Open your invitation link or enter its code to get started."}</p>}
+              </>}
+              {!reset && !secondFactor && (!join || !!invitationContext) && (
                 <Field
                   label="Email address"
                   readOnly={join && !!invitationContext?.email}
@@ -333,7 +339,7 @@ export function AuthPage({
                   maxLength={254}
                 />
               )}{" "}
-              {join && (
+              {join && invitationContext && (
                 <>
                   <Field
                     label="Your handle"
@@ -346,14 +352,12 @@ export function AuthPage({
                     autoComplete="username"
                     required
                   />
-                  <Alert>{invitationError}</Alert>
-                  {!invitationContext && <Field label="Invitation code" value={invite} onChange={e => setInvite(e.target.value.trim())} autoComplete="off" required />}
                   {invitationContext?.kind && <p className="invitation-context">
                     {`Verifying your email connects you to your inviter as ${invitationContext.kind === "family" ? "Family" : "Friends"}. Your inviter shares ${invitationContext.history === "future" ? "only new posts and photos after you connect" : "earlier and future posts and photos for that audience"}. Your own sharing starts with full history for this connection. You can change your sharing choice or label, or disconnect later.`}
                   </p>}
                 </>
               )}
-              {!forgot && !verify && !secondFactor && (
+              {!forgot && !verify && !secondFactor && (!join || !!invitationContext) && (
                 <Field
                   label={reset ? "New password" : "Password"}
                   type="password"
@@ -372,7 +376,7 @@ export function AuthPage({
                   required
                 />
               )}
-              {join && (
+              {join && invitationContext && (
                 <div className="signup-consent">
                   <label className="check-field">
                     <input
@@ -409,7 +413,7 @@ export function AuthPage({
                   Forgot password?
                 </a>
               )}
-              <Button type="submit" variant="primary full" busy={action.busy}>
+              {(!join || !!invitationContext) && <Button type="submit" variant="primary full" busy={action.busy}>
                 {secondFactor
                   ? "Verify & log in"
                   : join
@@ -422,7 +426,7 @@ export function AuthPage({
                           ? "Resend verification"
                           : "Log in"}
                 <Icon name="arrow" size={18} />
-              </Button>
+              </Button>}
               <ActionFeedback error={action.error} notice={action.notice}/>
             </form>
           )}

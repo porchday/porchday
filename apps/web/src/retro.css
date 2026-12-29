@@ -2541,5 +2541,6 @@ body
   .auth-layout.auth-simple .auth-card { padding: 16px; }
 }
 
-/* Shared supporting copy must never be forced below the root text size. */
-.small-copy { font-size: 1rem; line-height: 1.5; }
+/* Shared compact supporting copy: 11px at the default root size. */
+.small-copy { font-size: calc(1rem * 11 / 14); line-height: 1.5; }
+.auth-layout.auth-simple .auth-card .small-copy { font-size: calc(1rem * 11 / 14); }

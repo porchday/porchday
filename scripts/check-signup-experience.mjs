@@ -33,6 +33,8 @@ for(const [engine,driver] of Object.entries({chromium,webkit})){
   await page.getByLabel('Invitation code',{exact:true}).fill('synthetic-invalid-invitation-for-test');
   await page.getByRole('alert').filter({hasText:'confirm this invitation'}).waitFor();
   assert.equal(await page.getByLabel('Invitation code',{exact:true}).count(),1);
+  for(const label of ['Email address','Your handle','Password'])assert.equal(await page.getByLabel(label,{exact:true}).count(),0);
+  assert.equal(await page.getByRole('button',{name:'Create my account'}).count(),0);
   await page.goto('https://porchday.org/join#invite=synthetic-invitation-for-browser-test');
   try { await page.getByText(/You’re invited to Porchday/).waitFor({timeout:10000}); } catch(error) { console.log(await page.locator('body').innerText(),errors); throw error; }
   assert.match(await page.locator('main').innerText(),/only new posts and photos after you connect/);
@@ -61,7 +63,7 @@ for(const [engine,driver] of Object.entries({chromium,webkit})){
       return {padding:[style.paddingTop,style.paddingRight,style.paddingBottom,style.paddingLeft],minimum:Math.min(...sizes),overflow:document.documentElement.scrollWidth>innerWidth};
     });
     assert.deepEqual(layout.padding,Array(4).fill(width===390?'16px':'24px'));
-    assert(layout.minimum>=14);assert.equal(layout.overflow,false);
+    assert(layout.minimum>=11);assert.equal(layout.overflow,false);
   }
   await page.evaluate(()=>document.documentElement.style.fontSize='28px');
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
