@@ -6,45 +6,31 @@ import { ActionFeedback, Button, Field, useAction } from "./ui";
  * Recovery passkeys are not sign-in credentials. This UI does not change policy. */
 export type MfaEnrollmentService = {
   passkey: boolean;
-  sms: boolean;
   authenticator: boolean;
   authenticatorRequiresPassword: boolean;
   createPasskey(): Promise<void>;
-  sendSms(phone: string): Promise<{ destination: string; retryAfterSeconds: number }>;
-  verifySms(code: string): Promise<void>;
   beginAuthenticator(password?: string): Promise<{ uri: string }>;
   verifyAuthenticator(code: string): Promise<void>;
 };
 
-type Step = "choose" | "phone" | "sms" | "authenticator";
+type Step = "choose" | "authenticator";
 
-export function MfaEnrollment({ service, onComplete }: {
+export function MfaEnrollment({ service, onComplete, onSignOut }: {
   service: MfaEnrollmentService;
   onComplete(): Promise<void>;
+  onSignOut(): Promise<void>;
 }) {
   const [step, setStep] = useState<Step>("choose");
-  const [phone, setPhone] = useState("");
-  const [destination, setDestination] = useState("");
   const [code, setCode] = useState("");
   const [password, setPassword] = useState("");
   const [uri, setUri] = useState("");
   const [qr, setQr] = useState("");
-  const [retryAt, setRetryAt] = useState(0);
-  const [remaining, setRemaining] = useState(0);
   const [error, setError] = useState("");
   const [copied, setCopied] = useState(false);
   const [verified, setVerified] = useState(false);
-  const [alternativesOpen, setAlternativesOpen] = useState(!service.passkey);
   const heading = useRef<HTMLHeadingElement>(null);
   const action = useAction();
   useEffect(() => { heading.current?.focus(); }, [step]);
-  useEffect(() => { if (!service.passkey) setAlternativesOpen(true); }, [service.passkey]);
-  useEffect(() => {
-    const update = () => setRemaining(Math.max(0, Math.ceil((retryAt - Date.now()) / 1000)));
-    update();
-    const timer = window.setInterval(update, 1000);
-    return () => window.clearInterval(timer);
-  }, [retryAt]);
 
   async function run(work: () => Promise<void>) {
     if (action.busy) return;
@@ -68,19 +54,6 @@ export function MfaEnrollment({ service, onComplete }: {
     setError(""); setCode(""); setPassword(""); setCopied(false);
     setStep(next);
   }
-  async function sendSms() {
-    const normalized = phone.replace(/[\s().-]/g, "");
-    if (!/^\+[1-9]\d{7,14}$/.test(normalized)) {
-      setError("Enter your phone number with its country code, such as +1 415 555 0123.");
-      return;
-    }
-    await run(async () => {
-      const result = await service.sendSms(normalized);
-      setDestination(result.destination);
-      setRetryAt(Date.now() + Math.max(0, result.retryAfterSeconds) * 1000);
-      setStep("sms"); setCode("");
-    });
-  }
   async function beginAuthenticator() {
     await run(async () => {
       const result = await service.beginAuthenticator(password || undefined);
@@ -90,7 +63,7 @@ export function MfaEnrollment({ service, onComplete }: {
     });
   }
   const title = verified ? "2FA is ready" : step === "choose" ? "Set up two-factor authentication (2FA)"
-    : step === "phone" ? "Use your phone number" : step === "sms" ? "Check your messages" : "Set up an authenticator app";
+    : "Set up an authenticator app";
 
   return <section className="auth-card mfa-enrollment" data-diagnostic-private>
     <h1 tabIndex={-1} ref={heading}>{title}</h1>
@@ -102,33 +75,14 @@ export function MfaEnrollment({ service, onComplete }: {
       <div className="mfa-methods">
         {service.passkey && <div className="mfa-primary-method">
           <Button variant="primary" busy={action.busy} onClick={() => run(async () => {
-            try { await service.createPasskey(); }
-            catch (e) { setAlternativesOpen(true); throw e; }
+            await service.createPasskey();
             await complete();
           })}>Create a passkey</Button>
         </div>}
-        {(service.sms || service.authenticator) && <details open={alternativesOpen} onToggle={e => setAlternativesOpen(e.currentTarget.open)}>
-          <summary>Other options</summary>
-          <div className="mfa-alternative-methods">
-            {service.sms && <Button variant="outline" disabled={action.busy} onClick={() => choose("phone")}>Send me a text message instead</Button>}
-            {service.authenticator && <Button variant="outline" disabled={action.busy} onClick={() => choose("authenticator")}>Use an authenticator app</Button>}
-          </div>
-        </details>}
-        {!service.passkey && !service.sms && !service.authenticator && <p>Setup is temporarily unavailable. Try again later.</p>}
+        {service.authenticator && <Button variant="outline" disabled={action.busy} onClick={() => choose("authenticator")}>Use an authenticator app instead</Button>}
+        {!service.passkey && !service.authenticator && <p>Setup is temporarily unavailable. Try again later.</p>}
       </div>
-    </> : step === "phone" ? <form className="form-stack" onSubmit={e => { e.preventDefault(); void sendSms(); }}>
-      <p>We’ll text you a code to confirm this number.</p>
-      <Field label="Phone number" type="tel" autoComplete="tel" value={phone} onChange={e => { setPhone(e.target.value); setError(""); }} placeholder="+1 415 555 0123" help="Include your country code." required disabled={action.busy} />
-      <Button variant="primary" busy={action.busy}>Send code</Button>
-    </form> : step === "sms" ? <form className="form-stack" onSubmit={e => { e.preventDefault(); void run(async () => { await service.verifySms(code); await complete(); }); }}>
-      <p>Enter the code sent to {destination}.</p>
-      <Field label="Verification code" value={code} onChange={e => setCode(e.target.value)} autoComplete="one-time-code" inputMode="numeric" pattern="[0-9]{6}" maxLength={6} required disabled={action.busy} />
-      <Button variant="primary" busy={action.busy}>Verify phone number</Button>
-      <div className="mfa-inline-actions">
-        <Button type="button" variant="quiet" disabled={action.busy || remaining > 0} onClick={() => void sendSms()}>{remaining > 0 ? `Resend in ${remaining}s` : "Resend code"}</Button>
-        <Button type="button" variant="quiet" disabled={action.busy} onClick={() => choose("phone")}>Change number</Button>
-      </div>
-    </form> : <form className="form-stack" onSubmit={e => {
+    </> : <form className="form-stack" onSubmit={e => {
       e.preventDefault();
       if (!uri) void beginAuthenticator();
       else void run(async () => { await service.verifyAuthenticator(code); await complete(); });
@@ -150,5 +104,6 @@ export function MfaEnrollment({ service, onComplete }: {
     </form>}
     <ActionFeedback error={error} />
     {!verified && step !== "choose" && <Button variant="quiet" disabled={action.busy} onClick={() => choose("choose")}>Choose another method</Button>}
+    <div className="mfa-exit"><Button variant="quiet" disabled={action.busy} onClick={() => run(onSignOut)}>Sign out</Button></div>
   </section>;
 }
