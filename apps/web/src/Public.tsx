@@ -341,8 +341,7 @@ export function AuthPage({
                 )
               )}
               {join && !invitationContext && <>
-                <Field label="Invitation code" error={invitationError} value={invite} onChange={e => setInvite(e.target.value.trim())} autoComplete="off" required />
-                {!invitationError && invite && <p role="status">Checking your invitation…</p>}
+                <Field label="Invitation code" loading={!!invite && !invitationError} error={invitationError} value={invite} onChange={e => setInvite(e.target.value.trim())} autoComplete="off" required />
               </>}
               {!reset && !secondFactor && (!join || !!invitationContext) && (
                 <Field

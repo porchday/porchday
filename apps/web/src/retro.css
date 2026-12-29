@@ -2558,7 +2558,7 @@ body
 }
 
 .field-input-prefixed { position: relative; }
-.field-input-prefixed > span { color: var(--muted); position: absolute; inset-inline-start: 12px; top: 50%; transform: translateY(-50%); pointer-events: none; }
+.field-input-prefixed > .field-prefix { color: var(--muted); position: absolute; inset-inline-start: 12px; top: 50%; transform: translateY(-50%); pointer-events: none; }
 .field-input-prefixed > input { width: 100%; padding-inline-start: 32px; }
 
 /* One inset focus edge, rather than a detached frame around the field. */
@@ -2591,3 +2591,9 @@ body
   gap: 12px;
   text-align: center;
 }
+
+.field-input-control { position: relative; min-width: 0; }
+.field-input-control > input { width: 100%; }
+.field-input-control.is-loading > input { padding-inline-end: 40px; }
+.field-loading { position: absolute; inset-inline-end: 12px; top: 50%; transform: translateY(-50%); display: flex; align-items: center; pointer-events: none; color: var(--muted); }
+.field-loading .spinner { width: 16px; height: 16px; margin: 0; }

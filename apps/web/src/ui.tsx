@@ -227,6 +227,7 @@ export function Field({
   help,
   error,
   prefix,
+  loading = false,
   id: providedId,
   "aria-describedby": describedBy,
   ...props
@@ -235,6 +236,7 @@ export function Field({
   help?: string;
   error?: string;
   prefix?: string;
+  loading?: boolean;
 }) {
   const generatedId = React.useId();
   const id = providedId || generatedId;
@@ -243,8 +245,11 @@ export function Field({
   return (
     <div className="field">
       <label htmlFor={id}>{label}</label>
-      {prefix ? <div className="field-input-prefixed"><span aria-hidden="true">{prefix}</span><input {...props} id={id} aria-invalid={error ? true : props["aria-invalid"]} aria-describedby={description} /></div>
-        : <input {...props} id={id} aria-invalid={error ? true : props["aria-invalid"]} aria-describedby={description} />}
+      <div className={`field-input-control${prefix ? " field-input-prefixed" : ""}${loading ? " is-loading" : ""}`}>
+        {prefix && <span className="field-prefix" aria-hidden="true">{prefix}</span>}
+        <input {...props} id={id} aria-busy={loading || undefined} aria-invalid={error ? true : props["aria-invalid"]} aria-describedby={description} />
+        {loading && <span className="field-loading" role="status"><span className="spinner" aria-hidden="true" /><span className="sr-only">Checking {label.toLowerCase()}…</span></span>}
+      </div>
       {help && <small id={`${id}-help`}>{help}</small>}
       {error && <span className="field-error" id={`${id}-error`} role="alert">{error}</span>}
     </div>
