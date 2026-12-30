@@ -57,11 +57,12 @@ struct SettingsView: View {
             Section("Password and sessions") {
                 SecureField("Current password", text: $currentPassword).porchContentType(.password)
                 SecureField("New password", text: $newPassword).porchContentType(.newPassword)
-                Button("Change password and sign out other sessions") { Task { await model.perform { _ = try await model.api.auth("change-password", body: .object(["currentPassword":.string(currentPassword),"newPassword":.string(newPassword),"revokeOtherSessions":.bool(true)])); currentPassword = ""; newPassword = ""; await refresh() } } }.disabled(newPassword.count < 12 || currentPassword.isEmpty)
+                Button("Change password and sign out other sessions") { Task { await model.perform { var body: JSON = .object(["currentPassword":.string(currentPassword),"newPassword":.string(newPassword),"revokeOtherSessions":.bool(true)]); if let member = model.member, let backup = try await vault.passwordBackupChange(member: member, current: currentPassword, next: newPassword) { body = body.replacing("passwordBackup", with: backup) }; _ = try await model.api.auth("change-password", body: body); currentPassword = ""; newPassword = ""; await refresh() } } }.disabled(newPassword.count < 12 || currentPassword.isEmpty)
                 ForEach(Array(sessions.enumerated()), id: \.offset) { _, session in HStack { VStack(alignment:.leading) { Text(session["userAgent"].string ?? "Signed-in session").lineLimit(2); Text(session["createdAt"].string ?? "").font(.caption) }; Spacer(); Button("Sign out", role:.destructive) { Task { await model.perform { _ = try await model.api.auth("revoke-session", body:.object(["token":session["token"]])); await model.restore(); await refresh() } } } } }
                 Button("Sign out other sessions") { Task { await model.perform { _ = try await model.api.auth("revoke-other-sessions", body:.object([:])); await refresh() } } }
                 NavigationLink("Manage two-factor authentication and email") { AccountSecurityView() }
             }
+            PasswordRecoverySettings()
             Section("Check your recovery setup") {
                 Text("Your recovery secret unlocks encrypted backups of the keys for your history and for authorizing a replacement device. It is separate from your login password and two-factor backup codes.")
                 Text("Retrieve your saved copy. This check runs locally without sending the secret to Porchday or changing your keys.")

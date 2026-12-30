@@ -5,6 +5,10 @@ import Combine
     @Published var member: Member?
     @Published var loading = true
     @Published var needsTwoFactor = false
+    @Published var needsMfaSetup = false
+    @Published var passkeySecondFactor = false
+    var loginHandoff: NativeLoginHandoff?
+    private var loginExpiry: Task<Void, Never>?
     @Published var error: String?
     @Published var notice: String?
     @Published var deepLinkPost: String?
@@ -54,32 +58,96 @@ import Combine
         catch {
             guard restoreGeneration == attempt, authenticationGeneration == expectedGeneration else { return }
             cancelHistoricalPostSharing(); member = nil; vault.clear()
-            self.error = NativeMemberBootstrap.isSignedOut(error) ? nil : error.localizedDescription
+            if case PorchError.api(code: "MFA_SETUP_REQUIRED", message: _, details: _) = error { needsMfaSetup = true; needsTwoFactor = false; self.error = nil }
+            else { needsMfaSetup = false; self.error = NativeMemberBootstrap.isSignedOut(error) ? nil : error.localizedDescription }
         }
     }
     func signIn(email: String, password: String) async throws {
-        let result = try await api.auth("sign-in/email", body: .object(["email": .string(email), "password": .string(password)]))
-        if result["twoFactorRedirect"].boolean { needsTwoFactor = true; return }
+        clearLoginHandoff()
+        let generation = authenticationGeneration
+        let parameters = try await api.auth("password-parameters", body: .object(["email": .string(email)]))
+        var credential = try PasswordAccess.credential(password, salt: parameters["salt"].string ?? "")
+        var legacy = false
+        let result: JSON
+        do { result = try await api.auth("sign-in/email", body: .object(["email": .string(email), "password": .string(credential)])) }
+        catch PorchError.api(code: "INVALID_EMAIL_OR_PASSWORD", message: _, details: _) {
+            credential = password; legacy = true
+            result = try await api.auth("sign-in/email", body: .object(["email": .string(email), "password": .string(password)]))
+        }
+        guard authenticationGeneration == generation else { throw CancellationError() }
+        loginHandoff = NativeLoginHandoff(email: email.lowercased().trimmingCharacters(in: .whitespacesAndNewlines), password: password, credential: credential, legacy: legacy)
+        loginExpiry = Task { [weak self] in try? await Task.sleep(for: .seconds(600)); if !Task.isCancelled { self?.clearLoginHandoff() } }
+        if result["twoFactorRedirect"].boolean { needsTwoFactor = true; passkeySecondFactor = result["twoFactorMethods"].array.contains(.string("passkey")); loginHandoff?.credential = nil; return }
         try await finishSignIn()
     }
-    func acceptAuthenticatedMember(_ member: Member) { cancelHistoricalPostSharing(); historySharingNeedsRetry = false; historySharingNotice = nil; authenticationGeneration += 1; deletionPhase = .idle; self.member = member; needsTwoFactor = false }
+    func clearLoginHandoff() { loginExpiry?.cancel(); loginExpiry = nil; loginHandoff = nil }
+    func bindLoginHandoff() async throws {
+        guard let pending = loginHandoff else { return }
+        let session = try await api.auth("get-session", method: "GET")
+        guard loginHandoff === pending else { throw CancellationError() }
+        guard session["user"]["email"].string?.lowercased() == pending.email, let id = session["user"]["id"].string else { clearLoginHandoff(); throw CancellationError() }
+        pending.memberID = id
+    }
+    func beginInitialAuthenticator(password: String) async throws -> JSON {
+        if !password.isEmpty {
+            let session = try await api.auth("get-session", method: "GET")
+            let credential = try await PasswordAccess.authenticatedCredential(password, api: api)
+            clearLoginHandoff()
+            loginHandoff = NativeLoginHandoff(email: session["user"]["email"].string ?? "", password: password, credential: credential, legacy: credential == password)
+            loginExpiry = Task { [weak self] in try? await Task.sleep(for: .seconds(600)); if !Task.isCancelled { self?.clearLoginHandoff() } }
+        }
+        try await bindLoginHandoff()
+        guard let pending = loginHandoff, pending.valid, let credential = pending.credential else { throw PorchError.message("Sign out and sign in again, then try again.") }
+        pending.credential = nil
+        return try await api.request("/api/auth/two-factor/enable", method: "POST", body: .object(["password": .string(credential)]))
+    }
+    func useSignInPasskey(registration: Bool) async throws {
+        let prefix = "two-factor/passkey/"
+        let options = try await api.auth(prefix + (registration ? "register-options" : "options"), body: .object([:]))
+        let response = try await SignInPasskey.shared.perform(options: options, registration: registration)
+        _ = try await api.auth(prefix + (registration ? "register" : "verify"), body: .object(["response": response]))
+        try await finishSignIn()
+    }
+    private func finishPasswordVault(member: Member) async throws {
+        guard let pending = loginHandoff, pending.valid, pending.memberID == member.id else { return }
+        if vault.unlocked { clearLoginHandoff(); return }
+        if vault.devices.isEmpty && pending.legacy {
+            let salt = try PasswordAccess.random(16).base64EncodedString()
+            _ = try await api.auth("upgrade-password-credential", body: .object(["currentPassword": .string(pending.password), "newPassword": .string(PasswordAccess.credential(pending.password, salt: salt)), "passwordSalt": .string(salt)]))
+            pending.legacy = false
+        }
+        guard loginHandoff === pending, self.member?.id == member.id else { throw CancellationError() }
+        do {
+            try await vault.setupOrUnlockPassword(member: member, password: pending.password, isCurrent: { self.loginHandoff === pending && self.member?.id == member.id })
+            clearLoginHandoff()
+        } catch { self.error = error.localizedDescription }
+    }
+    func acceptAuthenticatedMember(_ member: Member) { cancelHistoricalPostSharing(); historySharingNeedsRetry = false; historySharingNotice = nil; authenticationGeneration += 1; deletionPhase = .idle; self.member = member; needsTwoFactor = false; needsMfaSetup = false }
     func finishSignIn() async throws {
+        try await bindLoginHandoff()
         let generation = authenticationGeneration
-        let bootstrap = try await NativeMemberBootstrap.fetch { try await self.api.social($0) }
+        let bootstrap: NativeMemberBootstrap
+        do { bootstrap = try await NativeMemberBootstrap.fetch { try await self.api.social($0) } }
+        catch PorchError.api(code: "MFA_SETUP_REQUIRED", message: _, details: _) {
+            guard authenticationGeneration == generation else { throw CancellationError() }
+            cancelHistoricalPostSharing(); vault.clear(); member = nil; needsTwoFactor = false; needsMfaSetup = true; return
+        }
         guard authenticationGeneration == generation else { throw CancellationError() }
         acceptAuthenticatedMember(bootstrap.member)
         let acceptedGeneration = authenticationGeneration
         try await vault.load(member: bootstrap.member, startupDevices: bootstrap.devices,
                              isCurrent: { self.authenticationGeneration == acceptedGeneration })
+        try await finishPasswordVault(member: bootstrap.member)
     }
     func verifySecondFactor(code:String,backup:Bool) async throws { _ = try await api.auth(backup ? "two-factor/verify-backup-code":"two-factor/verify-totp",body:.object(["code":.string(code),"trustDevice":.bool(false)])); try await finishSignIn() }
     func signOut() async {
+        clearLoginHandoff(); passkeySecondFactor = false
         authenticationGeneration += 1
         if deletionPhase != .accepted { deletionPhase = .idle }
         profileInitialization?.task.cancel(); profileInitialization = nil
         cancelHistoricalPostSharing(); historySharingNotice = nil; historySharingNeedsRetry = false
         await NativeNotifications.shared.signOut(model: self)
-        _ = try? await api.auth("sign-out", body: .object([:])); await api.clearSession(); vault.clear(); SecureStore.clear(); clearTemporaryArchives(); member = nil; needsTwoFactor = false
+        _ = try? await api.auth("sign-out", body: .object([:])); await api.clearSession(); vault.clear(); SecureStore.clear(); clearTemporaryArchives(); member = nil; needsTwoFactor = false; needsMfaSetup = false
     }
     /// A wallpaper is cosmetic: enrollment and access stay successful if this save is unavailable.
     func initializeProfileWallpaper() async {
@@ -220,4 +288,15 @@ import Combine
         deepLinkPost = postID
     }
     func perform(_ action: () async throws -> Void) async { error = nil; do { try await action() } catch is CancellationError { } catch { if !Task.isCancelled { self.error = error.localizedDescription } } }
+}
+
+@MainActor final class NativeLoginHandoff {
+    let email: String
+    let password: String
+    var credential: String?
+    var legacy: Bool
+    var memberID: String?
+    private let deadline = Date().addingTimeInterval(600)
+    var valid: Bool { Date() < deadline }
+    init(email: String, password: String, credential: String, legacy: Bool) { self.email = email; self.password = password; self.credential = credential; self.legacy = legacy }
 }

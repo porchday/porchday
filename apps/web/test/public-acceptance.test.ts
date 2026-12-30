@@ -23,21 +23,17 @@ describe("public pilot acceptance contract", () => {
     );
     expect(html).toContain(`value="${expected}"`);
   });
-  it("requires an invitation, adult attestation, rules consent, and a human operator without OAuth buttons", () => {
+  it("gates account fields behind a valid invitation without OAuth buttons", () => {
     locationFor();
     const html = renderToStaticMarkup(
       createElement(AuthPage, { mode: "join", onSignedIn: () => {} }),
     );
-    expect(html).toContain("Use the email address that received your invitation.");
-    expect(html).toContain("You must be 18 or older.");
+    expect(html).toContain("Open your invitation link or enter your code to get started.");
     expect(html).toContain("Invitation code");
-    expect(html).toContain("I am at least 18 years old");
-    expect(html).toContain("I’m a person operating my own account");
-    expect(html).toMatch(/minlength="12"/i);
-    expect(html).not.toMatch(
-      /Continue with (Google|GitHub|Apple|Microsoft|Facebook)/,
-    );
-    expect((html.match(/type="checkbox" required=""/g) || []).length).toBe(2);
+    expect(html).not.toContain("Your handle");
+    expect(html).not.toContain('type="password"');
+    expect(html).not.toContain("Create my account");
+    expect(html).not.toMatch(/Continue with (Google|GitHub|Apple|Microsoft|Facebook)/);
   });
   it("does not infer email-change completion from the shared two-step callback", () => {
     locationFor("?emailChanged=1");

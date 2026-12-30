@@ -105,7 +105,7 @@ it('explains an unsupported recovery passkey beside the button and keeps the oth
   await page.getByRole('heading',{name:'Use another private device'}).waitFor();
  }finally{await browser.close();}
 },60000);
-it.each(['chromium','webkit'] as const)('%s keeps login and two-step sign-in results next to their submit buttons',async engine=>{
+it.each(['chromium','webkit'] as const)('%s keeps login and 2FA results next to their submit buttons',async engine=>{
  const source=(await build({stdin:{contents:`
  import React from 'react';import{createRoot}from'react-dom/client';import{AuthPage}from'./apps/web/src/Public';import{MfaSettings}from'./apps/web/src/AccountSecurity';
  createRoot(document.getElementById('root')).render(location.pathname==='/login'?<AuthPage mode="login" onSignedIn={()=>{}}/>:<MfaSettings/>);
@@ -116,7 +116,8 @@ it.each(['chromium','webkit'] as const)('%s keeps login and two-step sign-in res
    const path=new URL(route.request().url()).pathname;
    if(path==='/module.js')return route.fulfill({contentType:'text/javascript',body:source});
    if(path==='/style.css')return route.fulfill({path:process.cwd()+'/apps/web/src/retro.css',contentType:'text/css'});
-   if(path==='/api/auth/get-session')return route.fulfill({json:{user:{twoFactorEnabled:true}}});
+   if(path==='/api/auth/password-format')return route.fulfill({json:{salt:null}});
+   if(path==='/api/auth/mfa-status')return route.fulfill({json:{enabled:true,required:false}});
    if(path==='/api/auth/two-factor/disable'&&++disableCalls>1)return route.fulfill({json:{ok:true}});
    if(path.startsWith('/api/'))return route.fulfill({status:400,json:{message:'Check your password and try again.'}});
    return route.fulfill({contentType:'text/html',body:'<meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="/style.css"><div id="root"></div><script type="module" src="/module.js"></script>'});
@@ -124,9 +125,9 @@ it.each(['chromium','webkit'] as const)('%s keeps login and two-step sign-in res
   await page.goto(origin+'/login');await page.getByLabel('Email address',{exact:true}).fill('synthetic@example.test');await page.getByLabel('Password',{exact:true}).fill('synthetic-password');
   await page.getByRole('button',{name:'Log in',exact:true}).click();await adjacent(page,'Log in','alert');
   expect(await page.locator('.porchday-tagline').evaluate(el=>el.scrollWidth<=el.clientWidth)).toBe(true);
-  await page.goto(origin+'/mfa');await page.getByLabel('Password to disable two-step sign-in').fill('synthetic-password');
-  await page.getByRole('button',{name:'Disable two-step sign-in',exact:true}).click();await adjacent(page,'Disable two-step sign-in','alert');
-  await page.getByRole('button',{name:'Disable two-step sign-in',exact:true}).click();
+  await page.goto(origin+'/mfa');await page.getByLabel('Password to disable 2FA').fill('synthetic-password');
+  await page.getByRole('button',{name:'Disable 2FA',exact:true}).click();await adjacent(page,'Disable 2FA','alert');
+  await page.getByRole('button',{name:'Disable 2FA',exact:true}).click();
   await page.getByRole('status').filter({hasText:'turned off'}).waitFor();await adjacent(page,'Set up an authenticator','status');
  }finally{await browser.close();}
 },60000);
@@ -170,5 +171,51 @@ it.each(['chromium','webkit'] as const)('%s confirms an aged recovery session in
   await group.getByLabel('Porchday login password').fill('synthetic-login-password');await group.getByRole('button',{name:'Confirm and continue'}).click();await group.getByLabel('Authenticator code').fill('123456');await group.getByRole('button',{name:'Confirm and continue'}).click();
   await page.getByText('Your saved recovery note works. You can now create a spare key below.',{exact:true}).waitFor();expect(await group.count()).toBe(0);expect(page.url()).toBe(origin+'/settings');expect(await field.inputValue()).toBe(secret);expect(confirmations.every(body=>!JSON.stringify(body).includes(secret))).toBe(true);
   expect(await page.evaluate(()=>Object.values(localStorage).some(x=>String(x).includes('synthetic-login-password')))).toBe(false);
+ }finally{await browser.close();}
+},60000);
+
+it.each(['chromium','webkit'] as const)('%s requires verified new-account MFA and preserves the enrollment gate after reload',async engine=>{
+ const source=(await build({stdin:{contents:`
+ import React from 'react';import{createRoot}from'react-dom/client';import{MfaSettings}from'./apps/web/src/AccountSecurity';
+ createRoot(document.getElementById('root')).render(<MfaSettings required onEnabled={async()=>{document.body.dataset.completed='true'}}/>);
+ `,resolveDir:process.cwd(),loader:'tsx'},bundle:true,format:'esm',write:false,define:{'process.env.NODE_ENV':'"production"'}})).outputFiles[0].text;
+ const browser=await(engine==='chromium'?chromium:webkit).launch();try{
+  const page=await browser.newPage({viewport:{width:390,height:700}});let enabled=false,failStatus=false,verifications=0;
+  await page.route(origin+'/**',async route=>{
+   const path=new URL(route.request().url()).pathname;
+   if(path==='/module.js')return route.fulfill({contentType:'text/javascript',body:source});
+   if(path==='/style.css')return route.fulfill({path:process.cwd()+'/apps/web/src/retro.css',contentType:'text/css'});
+   if(path==='/api/auth/password-format')return route.fulfill({json:{salt:null}});
+   if(path==='/api/auth/mfa-status')return route.fulfill(failStatus?{status:503,json:{error:{code:'UNAVAILABLE'}}}:{json:{enabled,required:true}});
+   if(path==='/api/auth/two-factor/enable')return route.fulfill({json:{totpURI:'otpauth://totp/Porchday:synthetic?secret=JBSWY3DPEHPK3PXP&issuer=Porchday',backupCodes:['synthetic-backup-code']}});
+   if(path==='/api/auth/two-factor/verify-totp'){
+    verifications++;
+    if(route.request().postDataJSON().code!=='123456')return route.fulfill({status:400,json:{message:'Invalid code'}});
+    enabled=true;return route.fulfill({json:{ok:true}});
+   }
+   if(path.startsWith('/api/'))throw Error('Unexpected request: '+path);
+   return route.fulfill({contentType:'text/html',body:'<meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="/style.css"><div id="root"></div><script type="module" src="/module.js"></script>'});
+  });
+  await page.goto(origin);await page.getByRole('button',{name:'Set up an authenticator'}).waitFor();
+  await page.getByLabel('Confirm your password',{exact:true}).fill('synthetic-password');
+  await page.getByRole('button',{name:'Set up an authenticator'}).click();
+  await page.getByAltText('Authenticator setup QR code').waitFor();
+  expect(await page.getByRole('button',{name:'Verify & enable 2FA'}).isDisabled()).toBe(true);
+  await page.getByRole('checkbox').check();
+  await page.getByLabel('Code from your authenticator').fill('000000');
+  await page.getByRole('button',{name:'Verify & enable 2FA'}).click();
+  await page.getByRole('alert').filter({hasText:'Invalid code'}).waitFor();
+  expect(await page.locator('body').getAttribute('data-completed')).toBeNull();
+  await page.reload();await page.getByRole('button',{name:'Set up an authenticator'}).waitFor();
+  await page.getByLabel('Confirm your password',{exact:true}).fill('synthetic-password');
+  await page.getByRole('button',{name:'Set up an authenticator'}).click();
+  await page.getByRole('checkbox').check();await page.getByLabel('Code from your authenticator').fill('123456');
+  await page.getByRole('button',{name:'Verify & enable 2FA'}).click();
+  await page.waitForFunction(()=>document.body.dataset.completed==='true');
+  expect(verifications).toBe(2);
+  await page.reload();await page.getByText('2FA is enabled and required for this account.').waitFor();
+  expect(await page.getByRole('button',{name:'Disable 2FA'}).count()).toBe(0);
+  failStatus=true;await page.reload();await page.getByRole('alert').filter({hasText:'Could not check'}).waitFor();
+  expect(await page.getByRole('button',{name:'Continue to Porchday'}).count()).toBe(0);
  }finally{await browser.close();}
 },60000);

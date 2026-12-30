@@ -1,8 +1,10 @@
+import {createPasswordVault} from './password-vault';
+import {loginKey,clearLoginKey,upgradeLoginCredential} from './login-key';
+import {unlockRecoveryPassword,passwordMaterial,protectRecoveryPassword} from '@porchday/crypto/password-backup';
 import {RecoveryGate} from './RecoveryManager';
 import {RecoveryUnlock} from './RecoveryUnlock';
-import {finishRecoveryRequest,recoveryAction,recoveryState,type PendingRecovery} from './recovery-client';
-import {readRecoveryBackup,type RecoveryBackup as Backup,type RecoveryBackupDevice as BackupDevice} from '@porchday/crypto/recovery';
-import {verifyRecoveryBackup} from './recovery-check';
+import {finishRecoveryRequest,type PendingRecovery} from './recovery-client';
+import {readRecoveryBackup,type RecoveryBackup as Backup} from '@porchday/crypto/recovery';
 import {invalidatePhotos,refreshPhotoViews} from "./photo-cache";
 import {causeOf} from './causal-links';
 import {NotificationPreviewEnrollment} from './NotificationPreviewEnrollment';
@@ -22,7 +24,6 @@ import React, {
 import {
   authorizeDevice,
   base64ToBytes,
-  createRecoverySecret,
   decryptObject,
   displayFingerprint,
   encryptObject as rawEncryptObject,
@@ -35,7 +36,6 @@ import {
   type ContentContext,
   type EncryptedEnvelope,
   type UnlockedPrivateKey,
-  type DeviceKeys,
 } from "@porchday/crypto";
 import {
   forgetAllDevices,
@@ -47,7 +47,6 @@ import {
   post,
   request,
   items,
-  saveFile,
   type Device,
   type Member,
   type Content,
@@ -149,14 +148,32 @@ export function VaultProvider({
   useEffect(()=>{invalidatePhotos();return invalidatePhotos;},[member.id,active?.key,active?.history.map(key=>key.getFingerprint()).sort().join(",")]);
   useEffect(()=>{const clear=()=>refreshPhotoViews();document.addEventListener('visibilitychange',clear);window.addEventListener('pagehide',clear);return()=>{document.removeEventListener('visibilitychange',clear);window.removeEventListener('pagehide',clear);};},[]);
   const [error, setError] = useState("");
-  const [generated, setGenerated] = useState<{
-    device: BackupDevice;
-    keys: DeviceKeys;
-    recovery: DeviceKeys;
-    secret: string;
-  } | null>(null);
-  const [checkingSavedSecret, setCheckingSavedSecret] = useState(false);
-  const [savedSecret, setSavedSecret] = useState("");
+  const [passwordBacked,setPasswordBacked]=useState(false);
+  const [passwordLoading,setPasswordLoading]=useState(true);
+  const [passwordError,setPasswordError]=useState('');
+  const passwordTask=useRef<Promise<void>|null>(null);
+  const passwordRebind=useRef(false);
+  useEffect(()=>{
+    if(!devices)return;
+    if(!passwordTask.current)passwordTask.current=(async()=>{
+      const material=loginKey(member.id);
+      if(!devices.length){
+        if(!material||['restricted','suspended'].includes(member.status||''))return;
+        await upgradeLoginCredential(member.id);
+        const restored=await createPasswordVault(member.id,material,()=>loginKey(member.id)===material);
+        if(loginKey(member.id)!==material)return;
+        saveDevice(member.id,restored.device.id);setPasswordBacked(true);setDevices([restored.device]);setActive(restored);
+      }else{
+        const {envelope}=await get('/keys/backup') as {envelope:Backup};
+        setPasswordBacked(!!envelope.password_backup);
+        if(!active&&material&&envelope.password_backup){
+          let recovered:string;
+          try{recovered=await unlockRecoveryPassword(envelope.password_backup,material,member.id,envelope.recovery.fingerprint);}catch(error){passwordRebind.current=true;throw error;}
+          await unlockWithSecret(recovered);
+        }
+      }
+    })().catch(e=>setPasswordError(e.message)).finally(()=>{setPasswordLoading(false);if(!passwordRebind.current)clearLoginKey();});
+  },[devices]);
   const [secret, setSecret] = useState("");
   const [remember, setRemember] = useState(false);
   const [profileSetup, setProfileSetup] = useState<{key:string;state:InitialProfileState}|null>(null);
@@ -253,78 +270,6 @@ export function VaultProvider({
       window.removeEventListener("online",recheck);window.removeEventListener("focus",recheck);
     };
   }, [member.id, member.status, active?.device.id, active?.device.revoked_at]);
-  async function generate() {
-    await action.run(async () => {
-      const id = crypto.randomUUID();
-      const secret = createRecoverySecret();
-      const [keys, recovery] = await Promise.all([
-        generateDeviceKeys(member.id, id, secret),
-        generateDeviceKeys(member.id, "recovery", secret),
-      ]);
-      setGenerated({
-        device: {
-          id,
-          public_key: keys.publicKey,
-          fingerprint: keys.fingerprint,
-          encrypted_private_key: keys.encryptedPrivateKey,
-        },
-        keys,
-        recovery,
-        secret,
-      });
-    });
-  }
-  async function finish() {
-    if (!generated || !checkingSavedSecret || !savedSecret.trim() || action.busy) return;
-    await action.run(async () => {
-      const backup: Backup = {
-        v: 1,
-        devices: [generated.device],
-        recovery: {
-          public_key: generated.recovery.publicKey,
-          fingerprint: generated.recovery.fingerprint,
-          encrypted_private_key: generated.recovery.encryptedPrivateKey,
-        },
-      };
-      const input = savedSecret; setSavedSecret("");
-      await verifyRecoveryBackup(backup, input, member.id);
-      const device = {
-        ...generated.device,
-        member_id: member.id,
-        name: "Web browser",
-      };
-      await post("/devices", {
-        id: device.id,
-        public_key: device.public_key,
-        fingerprint: device.fingerprint,
-        name: device.name,
-        authorization: { type: "initial" },
-        recovery_setup_version:1,
-        recovery_public_key: generated.recovery.publicKey,
-        backup,
-      });
-      const key = await unlockPrivateKey(
-        generated.keys.encryptedPrivateKey,
-        generated.secret,
-        device.fingerprint,
-      );
-      if (remember)
-        await rememberDevice(
-          {
-            memberId: member.id,
-            deviceId: device.id,
-            fingerprint: device.fingerprint,
-          },
-          key,
-        );
-      saveDevice(member.id, device.id);
-      if((await recoveryState().catch(()=>null))?.enabled)await recoveryAction({member,device,privateKey:key,keys:[key]},'kit-checked',member.id,backup.recovery.fingerprint);
-      setDevices([device]);
-      setActive({ device, key, history: [] });
-      setGenerated(null);
-      setSecret("");
-    });
-  }
   async function unlock(e: React.FormEvent) {
     e.preventDefault();
     await action.run(()=>unlockWithSecret(secret));
@@ -402,6 +347,7 @@ export function VaultProvider({
         };
         await post("/devices", {
           ...device,
+          expected_member_id:member.id,
           authorization: { type: "recovery", signed },
           backup: updated,
         });
@@ -432,6 +378,12 @@ export function VaultProvider({
           );
       }
       saveDevice(member.id, device.id);
+      const currentPassword=loginKey(member.id);
+      if(passwordRebind.current&&currentPassword&&backup.password_backup){
+        const next=await protectRecoveryPassword(input.trim(),currentPassword,member.id,backup.recovery.fingerprint);
+        await request('/keys/backup',{method:'PATCH',body:JSON.stringify(await signStatement({v:1,purpose:'porchday-password-backup-update',memberId:member.id,previous:backup.password_backup,next,expiresAt:new Date(Date.now()+4*60000).toISOString()},recoveredBackup.recovery))});
+        passwordRebind.current=false;clearLoginKey();
+      }
       if(pending)await finishRecoveryRequest(pending,false);
       setActive({ device, key, history: unlocked.map((v) => v.key) });
       setSecret("");
@@ -447,7 +399,21 @@ export function VaultProvider({
         <LockedAccount member={member} onAccountDeleted={onAccountDeleted} />
       </div>
     );
-  if (!devices) return <Loading text="Checking encryption keys…" />;
+  if (!devices || (!active&&passwordLoading)) return <Loading text="Preparing your private content…" />;
+  if(!active&&(!devices.length||passwordBacked))return <main id="main-content" className="auth-layout auth-simple wrap"><section className="auth-card form-stack">
+    <h1>{devices.length?'Unlock your private content':'Finish setting up your account'}</h1>
+    <Alert>{passwordError}</Alert>
+    {!devices.length?<><p>Sign in once more to securely back up your encryption keys with your password.</p><a className="button primary" href="/login">Log in</a></>:<>
+      <p>Enter your password to unlock your photos and posts on this browser.</p>
+      <form className="form-stack" onSubmit={e=>{e.preventDefault();void action.run(async()=>{const {envelope}=await get('/keys/backup');const recovered=await unlockRecoveryPassword(envelope.password_backup,await passwordMaterial(secret),member.id,envelope.recovery.fingerprint);await unlockWithSecret(recovered);setSecret('');});}}>
+        <Field label="Password" type="password" autoComplete="current-password" value={secret} onChange={e=>setSecret(e.target.value)} required/>
+        <label className="check-field"><input type="checkbox" checked={remember} onChange={e=>setRemember(e.target.checked)}/><span>Remember keys on this private device. Signing out clears them.</span></label><Alert>{action.error}</Alert><Button variant="primary" busy={action.busy}>Unlock</Button>
+      </form>
+      <details><summary>Use a saved recovery method</summary><form className="form-stack" onSubmit={unlock}><Field label="Recovery secret" type="password" autoComplete="off" value={secret} onChange={e=>setSecret(e.target.value)} required/><Button busy={action.busy}>Unlock with recovery secret</Button></form><RecoveryUnlock member={member} onSecret={unlockWithSecret} onPaired={value=>{saveDevice(member.id,value.device.id);setDevices(previous=>[...(previous??[]).filter(d=>d.id!==value.device.id),value.device]);setActive(value);}}/></details>
+    </>}
+    <p className="small-copy">A password reset cannot unlock old content without your previous password or a saved recovery method.</p>
+    <LockedAccount member={member} onAccountDeleted={onAccountDeleted}/>
+  </section></main>;
   if (!active)
     return (
       <main id="main-content" className="vault-page">
@@ -466,7 +432,7 @@ export function VaultProvider({
         </p>
         <div className="panel form-stack">
           <Alert>{action.error}</Alert>
-          {devices.length ? (
+
             <form className="form-stack" onSubmit={unlock}>
               <h2>Unlock this device</h2>
               <p>
@@ -499,84 +465,7 @@ export function VaultProvider({
                 Unlock <Icon name="lock" size={17} />
               </Button>
             </form>
-          ) : generated ? (
-            <>
-              <h2>Step 1 of 2: save your recovery note</h2>
-              <p>
-                Download the note below, or save this entire secret in your password manager.
-                Keep it somewhere private that you can find if you lose this device.
-              </p>
-              <div data-diagnostic-private hidden={checkingSavedSecret}>
-              <div className="secret-box">
-                <code>{generated.secret}</code>
-              </div>
-              <Button
-                variant="outline"
-                onClick={() =>
-                  saveFile(
-                    new Blob(
-                      [
-                        `Porchday encryption recovery secret\nAccount: @${member.handle}\nSecret: ${generated.secret}\n\nKeep this private. Never send it to support. Your login password is separate.\n`,
-                      ],
-                      { type: "text/plain" },
-                    ),
-                    "porchday-recovery.txt",
-                  )
-                }
-              >
-                <Icon name="download" size={17} />
-                Download recovery note
-              </Button>
-              <Button variant="primary" onClick={() => {setSavedSecret(""); setCheckingSavedSecret(true);}}>
-                I saved it — check my copy
-              </Button>
-              </div>
-              {checkingSavedSecret && <div className="form-stack" data-diagnostic-private>
-                <h3>Check the copy you saved</h3>
-                <p>Open the note you just saved and copy the entire secret into this box. This quick check makes sure your copy works. Use the secret from the note, not your login password.</p>
-                <Field label="Saved encryption recovery secret" type="password" autoComplete="off" autoCorrect="off" autoCapitalize="none" spellCheck={false} value={savedSecret} disabled={action.busy} onChange={e => setSavedSecret(e.target.value)} />
-                <Button variant="quiet" disabled={action.busy} onClick={() => {setSavedSecret(""); setCheckingSavedSecret(false);}}>Show secret again</Button>
-              </div>}
-              <label className="check-field">
-                <input
-                  type="checkbox"
-                  checked={remember}
-                  onChange={(e) => setRemember(e.target.checked)}
-                />
-                <span>
-                  Remember keys on this private device. Do not choose this on a
-                  shared computer.
-                </span>
-              </label>
-              <Button
-                variant="primary"
-                busy={action.busy}
-                disabled={!checkingSavedSecret || !savedSecret.trim()}
-                onClick={finish}
-              >
-                Check secret and continue
-              </Button>
-            </>
-          ) : ["restricted", "suspended"].includes(member.status || "") ? (
-            <>
-              <h2>Your data controls remain available.</h2>
-              <p>
-                This account has no encryption devices to unlock. Use the
-                account controls below to sign out, appeal, or delete your
-                account.
-              </p>
-            </>
-          ) : (
-            <>
-              <h2>Protect your private content</h2>
-              <p>
-                We’ll help you save a recovery note, check that it works, then add a spare key with your phone or another device. You don’t need to have a passkey already.
-              </p>
-              <Button variant="primary" busy={action.busy} onClick={generate}>
-                Set up private sharing <Icon name="arrow" size={18} />
-              </Button>
-            </>
-          )}
+
         </div>
         {devices.length>0 && member.status!=='restricted' && member.status!=='suspended' && <RecoveryUnlock member={member} onSecret={unlockWithSecret} onPaired={value=>{saveDevice(member.id,value.device.id);setDevices(previous=>[...(previous??[]).filter(d=>d.id!==value.device.id),value.device]);setActive(value);}}/>}
         <p className="small-copy">
@@ -773,7 +662,7 @@ export function VaultProvider({
           <Button variant="outline" onClick={() => setDismissedProfileSetup(profileContext)}>Dismiss</Button>
         </div>
       )}
-      <RecoveryGate actor={{member,device:active.device,privateKey:active.key,keys:[active.key,...active.history]}}>{children}</RecoveryGate>
+      <RecoveryGate passwordBacked={passwordBacked} actor={{member,device:active.device,privateKey:active.key,keys:[active.key,...active.history]}}>{children}</RecoveryGate>
     </Vault.Provider>
   );
 }

@@ -1,9 +1,11 @@
+import {clearLoginKey} from './login-key';
 import {isNativeShell,nativeCall} from "./native-shell";
 import { forgetAllDevices } from "@porchday/crypto/browser";
 import { auth } from "./api";
 import { unsubscribeCurrentPush } from "./push";
 
 export async function signOutSafely() {
+  clearLoginKey();
   await unsubscribeCurrentPush();
   await forgetAllDevices();
   let nativeError: unknown;

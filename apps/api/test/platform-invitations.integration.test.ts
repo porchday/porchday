@@ -16,7 +16,7 @@ let admin:Pool,owner:Pool,env:Env,mailFails=true;
 const delivered:{to:string;subject:string;text:string}[]=[];
 async function person(id=randomUUID()){
  const email=id+'@example.test',handle='i_'+id.replaceAll('-','').slice(0,16),session=randomUUID(),token=randomUUID();
- await owner.query('INSERT INTO public.auth_user(id,name,email,"emailVerified") VALUES($1,$2,$3,true)',[id,handle,email]);
+ await owner.query('INSERT INTO public.auth_user(id,name,email,"emailVerified",mfa_required) VALUES($1,$2,$3,true,false)',[id,handle,email]);
  await owner.query('SELECT app.auth_provision_member($1::uuid,$2)',[id,handle]);
  await owner.query('INSERT INTO public.auth_session(id,"expiresAt",token,"userId") VALUES($1,now()+interval\'7 days\',$2,$3)',[session,token,id]);
  const cookie=(await serializeSignedCookie('better-auth.session_token',token,env.BETTER_AUTH_SECRET)).split(';')[0];
@@ -285,7 +285,7 @@ suite('member platform invitations through real auth sessions and restricted SQL
   const sender=await person(),other=await person(),email=randomUUID()+'@example.test';
   await invite(sender.cookie,email);const original=await row(email),claim=randomUUID();
   await owner.query('UPDATE public.pilot_invitations SET consumed_user=$1,claimed_at=now() WHERE token_hash=$2',[claim,original.token_hash]);
-  await owner.query('INSERT INTO public.auth_user(id,name,email,"emailVerified") VALUES($1,$2,$3,true)',[claim,'Synthetic rejoining member',email]);
+  await owner.query('INSERT INTO public.auth_user(id,name,email,"emailVerified",mfa_required) VALUES($1,$2,$3,true,false)',[claim,'Synthetic rejoining member',email]);
   // A verified account still blocks re-invitation, even after token cleanup.
   await owner.query('DELETE FROM public.pilot_invitations WHERE consumed_user=$1',[claim]);
   await invite(sender.cookie,email);expect(await row(email)).toBeUndefined();

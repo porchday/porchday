@@ -34,6 +34,7 @@ struct RootView: View {
             if model.deletionPhase == .accepted { AccountDeletionView() }
             else if model.loading && model.member == nil { ProgressView("Loading…") }
             else if model.needsTwoFactor { TwoFactorLoginView() }
+            else if model.needsMfaSetup { NavigationStack { NativeMfaSetup() } }
             else if let member = model.member {
                 if vault.unlocked || (member.access.restoresKeysLocally && vault.devices.isEmpty) { if !member.access.readsSocial || !vault.unlocked { NavigationStack { SettingsView() } } else { MainTabs(member: member) } } else { UnlockView(member: member) }
             } else { LoginView() }
@@ -128,6 +129,8 @@ struct LoginView: View {
     @State private var recovery = false
     @State private var invitationReady = false
     @State private var invitationSummary = ""
+    @State private var invitationEmail: String?
+    @State private var invitationExpiry: Date?
     @State private var awaitingVerification = false
     @State private var resendAfter = Date.distantPast
     var body: some View {
@@ -136,8 +139,8 @@ struct LoginView: View {
                 Section { VStack(alignment: .leading, spacing: 12) { Image("PorchdayMark").resizable().frame(width: 64, height: 64).accessibilityHidden(true); Text("Porchday").font(.largeTitle.bold()); Text("a simple social network").font(.title3); Text("No ads. No influencers. No algorithm.").font(.headline); Text("Your private content is end-to-end encrypted.") }.padding(.vertical) }
                 if awaitingVerification {
                     Section("Check your email") {
-                        Text("Open the verification email sent to \(email). The link expires in 1 hour. Then return here and log in with the password you chose.")
-                        Text("Check spam if the email hasn’t arrived. After verifying, sign in. We’ll help you save a recovery note for your private photos and posts.")
+                        Text("We sent a verification link to \(email). It expires in 1 hour.")
+                        Text("Open the email link to verify your address. If it hasn’t arrived, check your spam folder.")
                         TimelineView(.periodic(from: .now, by: 1)) { context in
                             Button(context.date < resendAfter ? "Resend available in \(Int(ceil(resendAfter.timeIntervalSince(context.date))))s" : "Resend verification email") {
                                 Task { busy = true; defer { busy = false }; await model.perform {
@@ -147,22 +150,32 @@ struct LoginView: View {
                                 } }
                             }.disabled(busy || context.date < resendAfter)
                         }
-                        Text("Wrong email? Use the address that received the invitation. Ask your inviter for a new invitation if that address is wrong; invitations cannot be transferred.").font(.footnote)
-                        Button("I’ve verified my email — log in") { awaitingVerification = false; info = "" }
+                        Button("Go to login") { awaitingVerification = false; info = "" }
                     }
                 }
-                if !awaitingVerification { Section(joining ? "Create account" : "Log in") {
-                    TextField("Email address", text: $email).porchContentType(.emailAddress).porchKeyboard(.emailAddress).porchCapitalization(.never).autocorrectionDisabled()
+                if !awaitingVerification { Section(joining ? "Welcome to Porchday" : "Log in") {
+                    if joining {
+                        if invitationReady {
+                            Text("You’re invited to Porchday—a little space for you and your people.")
+                            if let expiry = invitationExpiry { Text("Your invitation expires \(expiry.formatted(date: .abbreviated, time: .shortened)).") }
+                        } else { Text("A little space for you and your people. Let’s get your account set up.") }
+                    }
+                    TextField("Email address", text: $email).porchContentType(.emailAddress).porchKeyboard(.emailAddress).porchCapitalization(.never).autocorrectionDisabled().disabled(joining && invitationEmail != nil)
                     SecureField("Password", text: $password).porchContentType(joining ? .newPassword : .password)
-                    if joining { Text("Use the email address that received your invitation. After creating your account, verify your email, then log in to set up private sharing. If the invitation names a Friend or Family connection, verification creates it automatically. The email describes your inviter’s history choice. Your own sharing starts with full history; you can change your sharing choice or label, or disconnect later."); TextField("Public handle", text: $handle).porchCapitalization(.never).autocorrectionDisabled(); if invitationReady {
-                            Text("Invitation ready. " + invitationSummary)
-                            DisclosureGroup("Use a different invitation code") { SecureField("Invitation code", text: $invitation).onChange(of: invitation) { _, _ in invitationReady = false } }
+                    if joining { Text("A unique passphrase of at least 12 characters.").font(.footnote); TextField("Public handle", text: $handle).porchCapitalization(.never).autocorrectionDisabled(); if invitationReady {
+                            if !invitationSummary.isEmpty { Text(invitationSummary) }
                         } else {
                             SecureField("Invitation code", text: $invitation)
                             Button("Check invitation") { Task { busy = true; defer { busy = false }; await model.perform {
                                 let result = try await model.api.auth("invitation-policy", body: .object(["inviteCode": .string(invitation), "details": .bool(true)]))
+                                invitationEmail = result["email"].string
+                                if let invited = invitationEmail { email = invited }
                                 let kind = result["kind"].string
-                                invitationSummary = kind == nil ? "This invitation does not automatically connect you to the inviter." : "Verifying connects you as \(kind == "family" ? "Family" : "Friends"). Your inviter shares \(result["history"].string == "future" ? "only new posts and photos after you connect" : "earlier and future posts and photos for that audience"). Your own sharing starts with full history; you can change it later."
+                                invitationSummary = kind == nil ? "" : "Verifying connects you as \(kind == "family" ? "Family" : "Friends"). Your inviter shares \(result["history"].string == "future" ? "only new posts and photos after you connect" : "earlier and future posts and photos for that audience"). Your own sharing starts with full history; you can change it later."
+                                if let raw = result["expiresAt"].string, let expiry = PorchDate.parse(raw) {
+                                    let parts = Calendar.current.dateComponents([.minute, .second, .nanosecond], from: expiry)
+                                    invitationExpiry = expiry.addingTimeInterval(-Double((parts.minute ?? 0) % 30 * 60 + (parts.second ?? 0)) - Double(parts.nanosecond ?? 0) / 1_000_000_000)
+                                } else { invitationExpiry = nil }
                                 invitationReady = true
                             } } }.disabled(busy || invitation.isEmpty)
                         }; Toggle("I am at least 18 years old", isOn: $adult); Toggle("I accept the community rules", isOn: $rules); Link("Read the community rules", destination: ServerConfiguration.origin.appendingPathComponent("community")) }
@@ -187,32 +200,34 @@ struct UnlockView: View {
     @EnvironmentObject var model: AppModel
     @EnvironmentObject var vault: CryptoVault
     @State private var secret = ""
-    @State private var checkingSavedSecret = false
+    @State private var password = ""
     @State private var accountControls = false
     @State private var busy = false
     var body: some View {
         NavigationStack { Form {
-            Section { Label("Encryption keys", systemImage: "lock.shield").font(.title2); Text("Your password signs you in. Your recovery note unlocks your private photos and posts. Save it somewhere safe; support cannot replace it.") }
+            Section { Label("Encryption keys", systemImage: "lock.shield").font(.title2); Text("Your password or a saved recovery secret unlocks your private photos and posts. Support cannot replace lost keys.") }
             if vault.devices.isEmpty {
-                if vault.recoveryNote.isEmpty { Section { Button("Set up private sharing") { Task { await model.perform { try vault.prepareInitial(member: member) } } } } }
-                else { Section("Save and check your recovery secret") {
-                    if !checkingSavedSecret {
-                        Text(vault.recoveryNote).font(.system(.body, design: .monospaced)).textSelection(.enabled).privacySensitive()
-                        Text("Save it in a password manager or a private printed note. It is separate from your login password and two-factor backup codes. Do not send it to support.")
-                        Button("I saved it — check my copy") { secret = ""; checkingSavedSecret = true }
-                    } else {
-                        Text("Open your saved note or password manager and paste the secret here. We test your copy on this device before continuing.")
-                        SecureField("Saved encryption recovery secret", text: $secret).porchContentType(.none).autocorrectionDisabled().privacySensitive().disabled(busy)
-                        Button("Show secret again") { secret = ""; checkingSavedSecret = false }.disabled(busy)
-                        Button("Check secret and continue") { Task {
-                            busy = true; let input = secret; secret = ""; defer { busy = false }
-                            await model.perform { try await vault.finishInitial(member: member, savedSecret: input) }
-                        } }.disabled(secret.isEmpty || busy)
-                    }
-                } }
-
-            } else { Section(member.access.restoresKeysLocally ? "Restore your saved keys on this device" : "Restore and authorize this device") { if member.access.restoresKeysLocally { Text("This restores existing keys locally for reading and export. It does not enroll a device or restore social permissions.") }; SecureField("Recovery secret", text: $secret).porchContentType(.none).autocorrectionDisabled(); Button("Unlock") { Task { busy = true; defer { busy = false }; await model.perform { try await vault.unlock(member: member, secret: secret.trimmingCharacters(in: .whitespacesAndNewlines)); secret = "" } } }.disabled(secret.isEmpty || busy) } }
-            Section { Button("Account, deletion and appeals without unlocking") { accountControls = true }; Text("This app stores your device keys in device-only Apple Keychain. Signing out clears local keys. Keep the recovery secret to restore after reinstalling or losing this device.").font(.footnote); Button("Sign out", role: .destructive) { Task { await model.signOut() } } }
+                Section { Text("Sign in again to finish setting up your encrypted content automatically."); Button("Sign out and sign in again") { Task { await model.signOut() } } }
+            } else {
+                Section("Unlock with your password") {
+                    SecureField("Password", text: $password).porchContentType(.password)
+                    Button("Unlock with password") { Task { busy = true; defer { busy = false; password = "" }; await model.perform {
+                        let recoverySecret = try await vault.passwordRecoverySecret(member: member, password: password)
+                        if let pending = model.loginHandoff, pending.valid, pending.memberID == member.id { try await vault.recoverPasswordReset(member: member, recoverySecret: recoverySecret, newPassword: pending.password) }
+                        try await vault.unlock(member: member, secret: recoverySecret); model.clearLoginHandoff()
+                    } } }.disabled(busy || password.isEmpty)
+                    Text("After a password reset, enter your previous password to restore existing content.")
+                }
+                Section("Use a saved recovery secret") {
+                    SecureField("Recovery secret", text: $secret).porchContentType(.none).autocorrectionDisabled()
+                    Button("Unlock") { Task { busy = true; defer { busy = false; secret = "" }; await model.perform {
+                        let input = secret.trimmingCharacters(in: .whitespacesAndNewlines)
+                        if let pending = model.loginHandoff, pending.valid, pending.memberID == member.id { try await vault.recoverPasswordReset(member: member, recoverySecret: input, newPassword: pending.password) }
+                        try await vault.unlock(member: member, secret: input); model.clearLoginHandoff()
+                    } } }.disabled(secret.isEmpty || busy)
+                }
+            }
+            Section { Button("Account, deletion and appeals without unlocking") { accountControls = true }; Text("This app stores your device keys in device-only Apple Keychain. Signing out clears local keys. Use your password or a saved recovery secret to restore your content.").font(.footnote); Button("Sign out", role: .destructive) { Task { await model.signOut() } } }
         }.navigationTitle("Encryption")
             .sheet(isPresented: $accountControls) { NavigationStack { SettingsView(dataOnly: true).toolbar { Button("Done") { accountControls = false } } } }
         }
@@ -232,5 +247,5 @@ struct TwoFactorLoginView:View {
     @State private var code=""
     @State private var backup=false
     @State private var busy=false
-    var body:some View { NavigationStack { Form { Section { Label("Two-factor authentication",systemImage:"lock.shield");Text("Enter your authenticator code or a single-use backup code.") };Toggle("Use a backup code",isOn:$backup);SecureField(backup ? "Backup code":"Six-digit authenticator code",text:$code).porchContentType(.oneTimeCode).porchKeyboard(backup ? .default:.numberPad);Button("Verify and log in") { Task { busy=true;defer{busy=false};await model.perform { try await model.verifySecondFactor(code:code.trimmingCharacters(in:.whitespacesAndNewlines),backup:backup);code="" } } }.disabled(code.isEmpty || busy);Button("Cancel") { Task { await model.signOut() } } }.navigationTitle("Verify your login") } }
+    var body:some View { NavigationStack { Form { Section { Label("Two-factor authentication",systemImage:"lock.shield");Text("Verify your sign-in to continue.") }; if model.passkeySecondFactor { Button("Verify with your passkey") { Task { busy = true; defer { busy = false }; await model.perform { try await model.useSignInPasskey(registration: false) } } }.disabled(busy) };Toggle("Use a backup code",isOn:$backup);SecureField(backup ? "Backup code":"Six-digit authenticator code",text:$code).porchContentType(.oneTimeCode).porchKeyboard(backup ? .default:.numberPad);Button("Verify and log in") { Task { busy=true;defer{busy=false};await model.perform { try await model.verifySecondFactor(code:code.trimmingCharacters(in:.whitespacesAndNewlines),backup:backup);code="" } } }.disabled(code.isEmpty || busy);Button("Cancel") { Task { await model.signOut() } } }.navigationTitle("Verify your login") } }
 }

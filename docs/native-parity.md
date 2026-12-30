@@ -465,3 +465,17 @@ Photo overflow uses full-width vertical stacking at every screen width. The earl
 The shared web/PWA and default persistent iOS/macOS WKWebView shell now use Feed, Share, My wall and More when the responsive layout displays bottom navigation. More exposes Albums, Connections, Groups, Notifications and Settings. Wide layouts retain the existing sidebar and ordering. Routing, save guards, suspended-member restrictions and Feed unread badges remain intact. No native bridge or binary change is required for the hosted shell; the alternate SwiftUI interface retains its platform-specific navigation with all destinations accessible.
 
 Local responsive browser checks verified the four destinations at 390px, access to Albums through More, active More indication, My wall navigation, and the unchanged eight-link desktop sidebar at 1280px. Exact-source iOS simulator and macOS checks remain required before production. Physical-device and distribution acceptance remain pending under #49/#114; local browser checks do not constitute device verification.
+
+## required-new-account-2fa
+
+Issue [#264](https://github.com/porchday/porchday/issues/264). New accounts receive a server-enforced enrollment gate before member APIs or the encrypted vault become available. Shared SwiftUI RootView/AppModel route MFA_SETUP_REQUIRED to AccountSecurityView on iOS and macOS, including session restoration. The setup screen provides local QR/manual setup, backup codes with acknowledgment and authenticator verification; required accounts have no disable action. Existing accounts retain optional MFA. Password resets do not remove the server policy. Sign-in 2FA does not replace encryption recovery.
+
+Validation: native bootstrap regression added for setup routing, absence of a member/vault unlock, and subsequent unauthorized-session handling. Local full native build/tests could not run because this Mac has only Command Line Tools, not Xcode. Exact-source native CI and hosted/physical-device checks remain pending; no production release is authorized by this note.
+
+## Password-backed signup candidate — December 29
+
+The local web/API candidate for #264/#228 changes credential derivation, adds verified sign-in passkeys, and backs up initial encryption keys with the password. Recovery-note saving is optional. Existing password protocols and encryption-recovery methods remain supported by the server.
+
+The released iOS/macOS WKWebView shells use the same hosted signup, WebAuthn, password-capsule and recovery UI. Their existing associated-domain entitlements cover the production relying party. The alternate SwiftUI client now implements the same client credential derivation, platform passkey enrollment/assertion, fresh-login authenticator handoff, automatic key setup/unlock, optional recovery-secret saving, atomic password changes and old-password/recovery-secret rewrap after reset. It keeps old recovery-secret backups and legacy login credentials readable.
+
+The native PBKDF2/AES-GCM implementation was compiled with the local macOS SDK and cross-checked in both directions against the web protocol. PasswordAccessTests pins a synthetic web fixture and verifies member binding, wrong-password rejection and password rewrap. Exact-source iOS/macOS application CI is still required; no new production deployment or signed distribution is represented here. The owner reported successful mobile-browser passkey enrollment on December 29; installed-app passkey acceptance remains a separate follow-up.

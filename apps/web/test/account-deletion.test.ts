@@ -49,7 +49,7 @@ describe("account deletion acknowledgement", () => {
   });
   it("preserves a clear recent-auth rejection and accepts only the acknowledged request", async () => {
     const fetcher = reply({error: {code: "RECENT_AUTH_REQUIRED"}}, 409);
-    await expect(requestAccountDeletion()).rejects.toThrow("sign out and sign in again");
+    await expect(requestAccountDeletion()).rejects.toThrow("Sign out and sign in again");
     fetcher.mockResolvedValue(new Response('{"ok":true}', {status:200}));
     await expect(requestAccountDeletion()).resolves.toBeUndefined();
     expect(fetcher).toHaveBeenLastCalledWith("/api/v1/account", expect.objectContaining({method:"DELETE", credentials:"same-origin", cache:"no-store", body:'{"confirm":"DELETE"}'}));

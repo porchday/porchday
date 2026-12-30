@@ -98,7 +98,7 @@ async function person() {
     email = id + "@example.test",
     password = "synthetic-strong-journal-password";
   await owner.query(
-    'INSERT INTO public.auth_user(id,name,email,"emailVerified") VALUES($1,$2,$3,true)',
+    'INSERT INTO public.auth_user(id,name,email,"emailVerified",mfa_required) VALUES($1,$2,$3,true,false)',
     [id, "journal", email],
   );
   await owner.query("SELECT app.auth_provision_member($1::uuid,$2)", [
@@ -218,6 +218,23 @@ suite("Authenticated account privacy journal boundary", () => {
     vi.restoreAllMocks();
     await owner?.end();
   });
+  it("prefills invitation email only for an active unused invitation", async () => {
+    for (const state of ['active','expired','revoked','consumed']) {
+      const token=crypto.randomUUID()+crypto.randomUUID();
+      await owner.query(`INSERT INTO public.pilot_invitations(token_hash,email,expires_at,revoked_at,consumed_user)
+        VALUES($1,'invited@example.test',now()+CASE WHEN $2='expired' THEN interval '-1 hour' ELSE interval '1 hour' END,
+        CASE WHEN $2='revoked' THEN now() ELSE NULL END,CASE WHEN $2='consumed' THEN $3 ELSE NULL END)`,[await hashToken(token),state,crypto.randomUUID()]);
+      const response=(await call('invitation-policy',{inviteCode:token,details:true})).response;
+      expect(response.headers.get('cache-control')).toBe('no-store');
+      expect(response.status).toBe(state==='active'?200:403);
+      const body=await response.json();
+      if(state==='active'){
+        expect(body.email).toBe('invited@example.test');
+        expect(await(await call('invitation-policy',{inviteCode:token})).response.json()).toEqual({accepted:true});
+      }else expect(body.email).toBeUndefined();
+    }
+  });
+
   it("shows browser verification results only after confirmed verification and handles repeat/invalid links", async () => {
     const p = await person();
     await owner.query('UPDATE public.auth_user SET "emailVerified"=false WHERE id=$1', [p.id]);
@@ -226,8 +243,8 @@ suite("Authenticated account privacy journal boundary", () => {
     expect(sent.response.status).toBe(200);
     const mail = emails.filter(v=>v.subject==="Verify your Porchday email").at(-1)!;
     expect(mail.text).toContain("expires in 1 hour");
-    expect(mail.text).toContain("recovery note and a spare key");
-    expect(mail.text).toContain("Your password signs you in.");
+    expect(mail.text).toContain("sign in with your email and password to finish setting up your account");
+    expect(mail.text).toContain("Never forward this link.");
     const url = new URL(mail.text.match(/http:\/\/localhost:5173\/api\/auth\/verify-email\?\S+/)![0]);
     const checked = await call("verify-email"+url.search, undefined, "", {Accept:"text/html"});
     expect(checked.response.status).toBe(303);
@@ -360,6 +377,7 @@ suite("Authenticated account privacy journal boundary", () => {
   it.each([false,true])("journals a valid reset once and rejects its replay before another R2 intent (denied cookie=%s)", async denied => {
     const p = await person(),
       store = await journal(p.id);
+    await owner.query('UPDATE public.auth_user SET mfa_required=true WHERE id=$1',[p.id]);
     if(denied){const row=(await owner.query('SELECT id FROM public.auth_session WHERE "userId"=$1',[p.id])).rows[0];await persistSessionDenial(store,row.id);}
     const before=store.writes;
     expect(
@@ -388,6 +406,7 @@ suite("Authenticated account privacy journal boundary", () => {
         },denied?p.cookie:'')
       ).response.status,
     ).toBe(200);
+    expect((await owner.query('SELECT mfa_required FROM public.auth_user WHERE id=$1',[p.id])).rows[0].mfa_required).toBe(true);
     const after = store.writes;
     expect(after).toBeGreaterThan(before);
     expect(
@@ -582,6 +601,32 @@ suite("Authenticated account privacy journal boundary", () => {
     const verified=await confirm({memberId:other.id,password:other.password,code:await code()},cookie);expect(verified.response.status).toBe(200);
     expect((await(await call('get-session',undefined,cookie)).response.json()).session.id).toBe(session.id);
     await call('sign-out',{},cookie);expect((await confirm({memberId:other.id,password:other.password},cookie)).response.status).toBe(401);
+  });
+
+  it("requires verified enrollment for new accounts and revokes other pre-enrollment sessions", async () => {
+    const p=await person();
+    await owner.query('UPDATE public.auth_user SET mfa_required=true WHERE id=$1',[p.id]);
+    await journal(p.id);
+    expect((await call('mfa-status')).response.status).toBe(401);
+    expect(await(await call('mfa-status',undefined,p.cookie)).response.json()).toEqual({required:true,enabled:false});
+    const second=(await call('sign-in/email',{email:p.email,password:p.password})).response;
+    expect(second.status).toBe(200);
+    expect((await owner.query('SELECT id FROM public.auth_session WHERE "userId"=$1',[p.id])).rowCount).toBe(2);
+    expect((await call('two-factor/disable',{password:p.password},p.cookie)).response.status).toBe(403);
+    const setup=await(await call('two-factor/enable',{password:p.password},p.cookie)).response.json();
+    expect(await(await call('mfa-status',undefined,p.cookie)).response.json()).toEqual({required:true,enabled:false});
+    expect((await call('two-factor/verify-totp',{code:'invalid',trustDevice:false},p.cookie)).response.ok).toBe(false);
+    const secret=new URL(setup.totpURI).searchParams.get('secret')!;
+    const code=await createOTP(new TextDecoder().decode(base32.decode(secret))).totp();
+    const verified=(await call('two-factor/verify-totp',{code,trustDevice:false},p.cookie)).response;
+    expect(verified.status).toBe(200);
+    const cookie=verified.headers.getSetCookie().map(v=>v.split(';')[0]).join('; ');
+    expect(await(await call('mfa-status',undefined,cookie)).response.json()).toEqual({required:true,enabled:true});
+    expect((await owner.query('SELECT id FROM public.auth_session WHERE "userId"=$1',[p.id])).rowCount).toBe(1);
+    expect((await call('mfa-status',undefined,p.cookie)).response.status).toBe(401);
+    for(const path of ['two-factor/disable','two-factor/enable']) expect((await call(path,{password:p.password},cookie)).response.status).toBe(403);
+    const challenge=(await call('sign-in/email',{email:p.email,password:p.password})).response;
+    expect(await challenge.json()).toMatchObject({twoFactorRedirect:true});
   });
 
   it.each([false,true])("journals MFA enrollment and backup-code consumption while ordinary TOTP login remains read-only to R2 (durable logout=%s)", async durable => {

@@ -2329,9 +2329,6 @@ body
 .porchday-tagline a { font-weight: normal; }
 .auth-simple .auth-card:has(.porchday-tagline) { min-width: 0; }
 
-.auth-layout.auth-simple:has(.porchday-tagline) { max-width: 1000px; }
-.auth-card:has(.porchday-tagline) form { max-width: 480px; margin-inline: auto; }
-.auth-card:has(.porchday-tagline) > h1 { text-align: center; }
 
 .feed-photo-card { padding-bottom: 16px; }
 
@@ -2438,3 +2435,181 @@ body
 
 .comment-main > .comment-bubble { border: 0; background: transparent; padding-bottom: 2px; }
 .comment-input > textarea { border: 0; background: transparent; }
+
+/* Signup: one welcoming card, readable invitation context, aligned consent rows. */
+.auth-layout.auth-join {
+  margin-inline: auto;
+  border: 0;
+}
+.auth-join .invitation-context {
+  margin-block: 0;
+  font-size: 14px;
+  line-height: 1.5;
+}
+.auth-card .check-field {
+  align-items: flex-start;
+  min-height: 44px;
+  padding-block: 10px;
+  font-size: 14px;
+  line-height: 22px;
+}
+.auth-card .check-field input[type="checkbox"] {
+  flex: 0 0 18px;
+  width: 18px;
+  height: 18px;
+  min-height: 0;
+  margin: 2px 0 0;
+}
+.auth-join .auth-bottom {
+  flex-direction: row;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px 20px;
+  text-align: left;
+}
+.auth-join .auth-bottom,
+.auth-join .auth-bottom a {
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.auth-join .signup-consent {
+  display: grid;
+  gap: 0;
+}
+.auth-join .signup-consent .check-field {
+  margin: 0;
+  padding-block: 6px;
+}
+
+/* Auth header backgrounds span the viewport; the brand needs no extra frame. */
+.public-header.auth-header {
+  width: 100%;
+  max-width: none;
+  margin-inline: 0;
+}
+.auth-header .homemade-sign {
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+/* Auth type/spacing baseline: root is 14px; rem sizes also honor text scaling. */
+.auth-layout.auth-simple {
+  --auth-body-size: calc(1rem * 8 / 7);
+  --auth-support-size: 1rem;
+  padding: 24px 16px;
+  background: transparent;
+  border: 0;
+}
+.auth-layout.auth-simple .auth-card {
+  padding: 24px;
+  display: grid;
+  gap: 24px;
+  font-size: var(--auth-body-size);
+  line-height: 1.5;
+}
+.auth-layout.auth-simple .auth-card > :is(h1, p) { margin: 0; }
+.auth-layout.auth-simple .auth-card :is(p, input, select, textarea, button, .button, summary, .field-label) {
+  font-size: var(--auth-body-size);
+  line-height: 1.5;
+}
+.auth-layout.auth-simple .auth-card :is(small, .small-copy, .field > small, .check-field, .auth-bottom, .auth-bottom a, .forgot-link) {
+  font-size: var(--auth-support-size);
+  line-height: 1.5;
+}
+.auth-layout.auth-simple .auth-card .field { font-size: var(--auth-support-size); }
+.auth-layout.auth-simple .form-success {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 16px;
+  padding: 0;
+  text-align: left;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.auth-layout.auth-simple .form-success > :is(p, svg, .button, details) { margin: 0; }
+.auth-layout.auth-simple .form-success > .button { align-self: stretch; width: 100%; }
+.auth-layout.auth-simple .form-success .button { white-space: normal; }
+@media (max-width: 480px) {
+  .auth-layout.auth-simple .auth-card { padding: 16px; }
+}
+
+/* Shared compact supporting copy: 11px at the default root size. */
+.small-copy { font-size: calc(1rem * 11 / 14); line-height: 1.5; }
+.auth-layout.auth-simple .auth-card .small-copy { font-size: calc(1rem * 11 / 14); }
+
+/* The card gap supplies auth form spacing; avoid adding the legacy top margin. */
+.auth-layout.auth-simple .auth-card form { margin-top: 0; }
+.auth-layout.auth-simple { --auth-error: #b63b36; }
+:root[data-color-scheme="dark"] .auth-layout.auth-simple { --auth-error: #ff9993; }
+.auth-layout.auth-simple .field input[aria-invalid="true"] { border-color: var(--auth-error); }
+.auth-layout.auth-simple .field-error { color: var(--auth-error); font-size: 1rem; line-height: 1.5; }
+
+/* Trim the mark asset's leading transparent area so the visible lockup centers. */
+.auth-header .homemade-sign .logo .logo-mark {
+  width: 52.86px;
+  height: 66.5px;
+  mask-size: 66.5px 66.5px;
+  mask-position: -13.64px center;
+}
+
+.field-input-prefixed { position: relative; }
+.field-input-prefixed > .field-prefix { color: var(--muted); position: absolute; inset-inline-start: 12px; top: 50%; transform: translateY(-50%); pointer-events: none; }
+.field-input-prefixed > input { width: 100%; padding-inline-start: 32px; }
+
+/* One inset focus edge, rather than a detached frame around the field. */
+.auth-layout.auth-simple .field input:focus-visible {
+  outline: 2px solid var(--pine);
+  outline-offset: -2px;
+  box-shadow: none;
+}
+.auth-layout.auth-simple .field input[aria-invalid="true"]:focus-visible {
+  outline-color: var(--auth-error);
+}
+
+/* Every authentication step uses the same fluid card and full-width fields. */
+.auth-layout.auth-simple { width: 100%; max-width: 560px; margin-inline: auto; }
+.auth-layout.auth-simple .auth-card { width: 100%; min-width: 0; }
+.auth-layout.auth-simple .auth-card form { width: 100%; min-width: 0; max-width: none; margin-inline: 0; }
+.auth-layout.auth-simple .auth-card .field input { width: 100%; min-width: 0; }
+.auth-layout.auth-simple .auth-bottom { margin-top: 0; }
+.auth-secondary-links { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 8px; }
+.auth-secondary-links a { white-space: nowrap; }
+@media (max-width: 480px) {
+  .auth-secondary-links { flex-direction: column; }
+  .auth-secondary-links > span { display: none; }
+}
+
+.auth-layout.auth-simple .auth-navigation, .auth-navigation {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  text-align: center;
+}
+
+.field-input-control { position: relative; min-width: 0; }
+.field-input-control > input { width: 100%; }
+.field-input-control.is-loading > input { padding-inline-end: 40px; }
+.field-loading { position: absolute; inset-inline-end: 12px; top: 50%; transform: translateY(-50%); display: flex; align-items: center; pointer-events: none; color: var(--muted); }
+.field-loading .spinner { width: 16px; height: 16px; margin: 0; }
+
+.auth-layout.auth-simple .field-prefix { font-size: var(--auth-body-size); line-height: 1.5; }
+
+/* Shared enrollment screens keep the signup card width and spacing. */
+.mfa-enrollment h1 { margin: 0; }
+.mfa-enrollment h1:focus { outline: none; }
+.mfa-enrollment .form-stack > p { margin: 0; }
+.mfa-enrollment .mfa-methods { display: grid; gap: 16px; min-width: 0; }
+.mfa-enrollment .mfa-methods > p { margin: 0; }
+.mfa-enrollment .mfa-primary-method { display: grid; gap: 12px; min-width: 0; }
+.mfa-enrollment .mfa-primary-method > p { margin: 0; }
+.mfa-enrollment .mfa-exit { border-top: 1px solid var(--line); padding-top: 16px; }
+.mfa-enrollment .mfa-exit .button { width: 100%; }
+.mfa-enrollment .mfa-methods .button { width: 100%; }
+.mfa-enrollment .button { white-space: normal; }
+.mfa-enrollment details > .button, .mfa-enrollment details > img { margin-top: 12px; }
+.mfa-enrollment .mfa-setup-key { display: block; padding: 12px; border: 1px solid var(--line); overflow-wrap: anywhere; user-select: all; }

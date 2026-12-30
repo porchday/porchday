@@ -1,3 +1,4 @@
+import {passwordBackupSchema} from './password-backup';
 import {registerAttachmentInteractionRoutes} from "./attachment-interactions";
 import {registerKeyRecovery,KeyRecoveryError} from './key-recovery';
 import {registerNotificationPreviewRoutes,notificationPreviewSchema,storeNotificationPreview} from './notification-previews';
@@ -148,7 +149,7 @@ async function attachMedia(db: Db, member: string, postId: string, mediaIds: str
     await db `update app.media_assets set post_id=${postId},state='attached',display_order=${i} where id=${mediaIds[i]}`; }
 const backupKey = z.object({ public_key: z.string().max(30000), fingerprint: z.string().regex(/^[0-9a-f]{64}$/), encrypted_private_key: z.string().startsWith('-----BEGIN PGP PRIVATE KEY BLOCK-----').max(30000) }).strict();
 const deviceBackupKey = z.object({id:uuid,public_key:z.string().max(30000),fingerprint:z.string().regex(/^[0-9a-f]{64}$/),encrypted_private_key:z.string().startsWith('-----BEGIN PGP PRIVATE KEY BLOCK-----').max(30000).optional(),recovery_ciphertext:z.string().startsWith('-----BEGIN PGP MESSAGE-----').max(60000).optional()}).strict().refine(x=>!!x.encrypted_private_key!==!!x.recovery_ciphertext);
-const backupSchema = z.object({ v: z.literal(1), devices: z.array(deviceBackupKey).min(1).max(32), recovery: backupKey }).strict();
+const backupSchema = z.object({ v: z.literal(1), devices: z.array(deviceBackupKey).min(1).max(32), recovery: backupKey, password_backup:passwordBackupSchema.optional() }).strict();
 async function checkBackup(value: unknown) { const backup = backupSchema.parse(value); for (const key of [...backup.devices, backup.recovery]) {
     if (await fingerprint(key.public_key) !== key.fingerprint)
         fail('INVALID_KEY');
@@ -220,7 +221,8 @@ export function createSocialRoutes() {
         fail('INVALID_KEY'); const challenge = crypto.randomUUID() + crypto.randomUUID(); const expires = new Date(Date.now() + 10 * 60000).toISOString(); return c.json(await tx(c, async (db) => { await db `insert into app.device_challenges(member_id,device_id,public_key,fingerprint,challenge,expires_at) values(${c.get('memberId')},${b.id},${b.public_key},${b.fingerprint},${challenge},${expires}) on conflict(device_id) do update set challenge=excluded.challenge,expires_at=excluded.expires_at,consumed_at=null where device_challenges.member_id=excluded.member_id and device_challenges.public_key=excluded.public_key`; return { challenge, expires_at: expires }; })); });
     app.post('/devices', async (c) => {
         recent(c);
-        const b = await body(c, deviceInput.extend({ authorization: z.object({ type: z.enum(['initial', 'trusted', 'recovery']), signed: z.any().optional() }), recovery_setup_version:z.literal(1).optional(),recovery_public_key: z.string().max(30000).optional(), backup: backupSchema.optional() }));
+        const b = await body(c, deviceInput.extend({ expected_member_id:uuid.optional(),authorization: z.object({ type: z.enum(['initial', 'trusted', 'recovery']), signed: z.any().optional() }), recovery_setup_version:z.union([z.literal(1),z.literal(2)]).optional(),recovery_public_key: z.string().max(30000).optional(), backup: backupSchema.optional() }));
+        if(b.expected_member_id&&b.expected_member_id!==c.get('memberId'))fail('INVALID_PROOF',403);
         if (await fingerprint(b.public_key) !== b.fingerprint)
             fail('INVALID_KEY');
         return c.json(await tx(c, async (db) => {
@@ -235,6 +237,7 @@ export function createSocialRoutes() {
             if (existing.length === 0) {
                 if (b.authorization.type !== 'initial' || !b.recovery_public_key || !b.backup)
                     fail('RECOVERY_SETUP_REQUIRED');
+                if(b.recovery_setup_version===2&&!b.backup.password_backup)fail('PASSWORD_BACKUP_REQUIRED');
                 await fingerprint(b.recovery_public_key);
                 await checkBackup(b.backup);
                 if (b.backup.recovery.public_key !== b.recovery_public_key || !b.backup.devices.some(d => d.id === b.id && d.public_key === b.public_key))
@@ -249,6 +252,7 @@ export function createSocialRoutes() {
                 if (!b.backup) fail('RECOVERY_SETUP_REQUIRED');
                 await checkBackup(b.backup);
                 const [previous] = await db`select envelope from app.encrypted_key_backups where member_id=${c.get('memberId')} for update`;
+                if(previous?.envelope.password_backup)b.backup.password_backup=previous.envelope.password_backup;
                 if(!previous || canonicalJson(previous.envelope.recovery)!==canonicalJson(b.backup.recovery)
                     || !b.backup.devices.some(d=>d.id===b.id&&d.public_key===b.public_key&&d.fingerprint===b.fingerprint)
                     || new Set(b.backup.devices.map(d=>d.id)).size!==b.backup.devices.length
@@ -287,8 +291,20 @@ export function createSocialRoutes() {
     app.delete('/devices/:id', async (c) => { recent(c); return c.json(await tx(c, async (db) => { await db `select app.bump_epoch()`; await db `update app.device_keys set revoked_at=now() where id=${id(c.req.param('id'))} and member_id=${c.get('memberId')}`; return { ok: true }; })); });
     app.get('/keys/backup', async (c) => { recent(c); return c.json(await tx(c, async (db) => { const [r] = await db `select envelope from app.encrypted_key_backups where member_id=${c.get('memberId')}`; if (!r)
         fail('NOT_FOUND', 404); return r; })); });
+    app.patch('/keys/backup',async c=>{
+        recent(c);
+        const schema=z.object({v:z.literal(1),purpose:z.literal('porchday-password-backup-update'),memberId:uuid,previous:passwordBackupSchema,next:passwordBackupSchema,expiresAt:date}).strict();
+        const b=await body(c,z.object({statement:schema,signature:z.string().max(30000)}).strict());
+        return c.json(await tx(c,async db=>{
+            const [row]=await db`select envelope from app.encrypted_key_backups where member_id=${c.get('memberId')} for update`;
+            if(!row?.envelope.password_backup||b.statement.memberId!==c.get('memberId')||canonicalJson(row.envelope.password_backup)!==canonicalJson(b.statement.previous)||Date.parse(b.statement.expiresAt)<=Date.now()||Date.parse(b.statement.expiresAt)>Date.now()+5*60000)fail('INVALID_PROOF',403);
+            try{await verifyStatement(b,row.envelope.recovery.public_key);}catch{fail('INVALID_PROOF',403);}
+            await db`update app.encrypted_key_backups set envelope=jsonb_set(envelope,'{password_backup}',${db.json(b.statement.next)}),updated_at=now() where member_id=${c.get('memberId')}`;
+            return {ok:true};
+        }));
+    });
     app.put('/keys/backup', async (c) => { recent(c); const b = await body(c, z.object({ envelope: backupSchema })); await checkBackup(b.envelope); return c.json(await tx(c, async (db) => { const [recovery] = await db `select public_key from app.recovery_keys where member_id=${c.get('memberId')}`; if (!recovery || b.envelope.recovery.public_key !== recovery.public_key)
-        fail('BACKUP_KEY_MISMATCH'); await db `update app.encrypted_key_backups set envelope=${db.json(b.envelope)},updated_at=now() where member_id=${c.get('memberId')}`; return { ok: true }; })); });
+        fail('BACKUP_KEY_MISMATCH'); const [previous]=await db`select envelope from app.encrypted_key_backups where member_id=${c.get('memberId')} for update`; if(previous?.envelope.password_backup)b.envelope.password_backup=previous.envelope.password_backup; await db `update app.encrypted_key_backups set envelope=${db.json(b.envelope)},updated_at=now() where member_id=${c.get('memberId')}`; return { ok: true }; })); });
     app.get('/connections', async (c) => c.json(await tx(c, async (db) => { const items = await db `select id,member_a,member_b,accepted_at,(kind_a='family' and kind_b='family') as mutual_family,case when member_a=app.actor() then kind_a else kind_b end as kind,case when member_a=app.actor() then history_a else history_b end as own_history,case when member_a=app.actor() then history_b else history_a end as peer_history from app.connections order by accepted_at desc`; const requests = await db `select id,sender,recipient,state,created_at,history,case when sender=app.actor() then kind else null end as kind from app.connection_requests where state='pending' order by created_at desc`; const ids = [...new Set([...items.flatMap(r => [r.member_a, r.member_b]), ...requests.flatMap(r => [r.sender, r.recipient])])]; const handles = ids.length ? await db `select * from app.member_handles(array(select jsonb_array_elements_text(${db.json(ids)}))::uuid[])` : []; return { items, requests, handles, limit: 150 }; })));
     app.post('/connections/requests', async (c) => { const b = await body(c, z.object({ handle: z.string().regex(/^[a-z0-9_]{3,24}$/), kind: z.enum(['friend', 'family']), history: historyMode.default('full'), id: uuid.optional() })); return c.json(await tx(c, async (db) => { await writeAllowed(db); const [target] = await db `select * from app.lookup_handle(${b.handle})`; if (!target || target.id === c.get('memberId'))
         fail('NOT_FOUND', 404); const [{ count }] = await db `select count(*)::int count from app.connection_requests where sender=${c.get('memberId')} and created_at>now()-interval '1 day'`; if (count >= 30)

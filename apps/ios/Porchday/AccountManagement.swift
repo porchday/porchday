@@ -2,6 +2,8 @@ import SwiftUI
 import CoreImage.CIFilterBuiltins
 
 struct AccountSecurityView: View {
+    var enrollmentRequired = false
+    @State private var policyRequired = false
     @EnvironmentObject var model: AppModel
     @State private var enabled: Bool?
     @State private var password = ""
@@ -13,7 +15,7 @@ struct AccountSecurityView: View {
     @State private var notice = ""
     var body: some View {
         Form {
-            Section("Sign-in email") {
+            if !enrollmentRequired { Section("Sign-in email") {
                 Text("Changing email requires recent sign-in, approval from your current verified address, and verification of the new address. Completed changes sign out existing sessions.")
                 TextField("New email", text: $email).porchKeyboard(.emailAddress).porchCapitalization(.never)
                 Button("Request email change") { Task { await run {
@@ -21,7 +23,9 @@ struct AccountSecurityView: View {
                     email = ""; notice = "Check your current email to approve the change, then verify the new address."
                 } } }.disabled(busy || email.isEmpty)
             }
+            }
             Section("Two-factor authentication") {
+                if enrollmentRequired || policyRequired { Text("Two-factor authentication is required for new accounts. Set up an authenticator and save your backup codes to continue.") }
                 Text("This protects sign-in. It does not replace your encryption recovery secret.")
                 if let setup {
                     if let image = qr(setup["totpURI"].string ?? "") { Image(platformImage: image).interpolation(.none).resizable().frame(width: 220, height: 220).accessibilityLabel("Authenticator setup QR code").privacySensitive() }
@@ -34,23 +38,30 @@ struct AccountSecurityView: View {
                     SecureField("Authenticator code", text: $code).porchContentType(.oneTimeCode)
                     Button("Verify and enable") { Task { await run {
                         _ = try await model.api.auth("two-factor/verify-totp", body: .object(["code": .string(code), "trustDevice": .bool(false)])); self.setup = nil; code = ""; enabled = true; notice = "Two-factor authentication is enabled."
+                        if enrollmentRequired { try await model.finishSignIn() }
                     } } }.disabled(busy || !saved || code.count != 6)
                 } else if let enabled {
                     Text(enabled ? "Enabled" : "Not enabled")
+                    if enabled && (policyRequired || enrollmentRequired) {
+                        Text("Required for this account")
+                        if enrollmentRequired { Button("Continue to Porchday") { Task { await run { try await model.finishSignIn() } } }.disabled(busy) }
+                    } else {
                     SecureField("Current password", text: $password).porchContentType(.password)
                     Button(enabled ? "Disable two-factor authentication" : "Set up authenticator") { Task { await run {
                         if enabled { _ = try await model.api.auth("two-factor/disable", body: .object(["password": .string(password)])); self.enabled = false; notice = "Two-factor authentication disabled." }
                         else { setup = try await model.api.auth("two-factor/enable", body: .object(["password": .string(password)])); saved = false }
                         password = ""
                     } } }.disabled(busy || password.isEmpty)
+                    }
                 } else { Button("Load security status") { Task { await load() } } }
             }
+            if enrollmentRequired { Button("Sign out") { Task { await model.signOut() } }.disabled(busy) }
             if !notice.isEmpty { Text(notice) }
         }.navigationTitle("Account security").task { await load() }
         .onDisappear { password = ""; code = ""; setup = nil }
     }
     private func run(_ action: () async throws -> Void) async { busy = true; defer { busy = false }; await model.perform(action) }
-    private func load() async { await run { let session = try await model.api.auth("get-session", method: "GET"); enabled = session["user"]["twoFactorEnabled"].boolean } }
+    private func load() async { await run { let policy = try await model.api.auth("mfa-status", method: "GET"); enabled = policy["enabled"].boolean; policyRequired = policy["required"].boolean } }
     private func qr(_ value: String) -> PlatformImage? {
         let filter = CIFilter.qrCodeGenerator(); filter.message = Data(value.utf8); filter.correctionLevel = "M"
         guard let result = filter.outputImage, let image = CIContext().createCGImage(result, from: result.extent) else { return nil }; return PlatformImage(cgImage: image)

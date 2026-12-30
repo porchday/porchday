@@ -1,3 +1,5 @@
+import {passwordBackupChange} from './password-vault';
+import {PasswordRecoverySettings} from './PasswordRecoverySettings';
 import {RecoveryManager} from './RecoveryManager';
 import {contentPreviewsEnabled,setContentPreviews,enrollContentPreviews} from './notification-previews';
 import {DiagnosticsSettings} from './DiagnosticPanels';
@@ -551,6 +553,7 @@ function SecuritySettings({ onLogout }: { onLogout: () => Promise<void> }) {
     <>
       <EmailSettings />
       <MfaSettings />
+      <PasswordRecoverySettings member={vault.member}/>
       <RecoveryManager actor={vault} />
       <section className="panel form-stack">
         <h2>Your password</h2>
@@ -562,6 +565,7 @@ function SecuritySettings({ onLogout }: { onLogout: () => Promise<void> }) {
               await auth("change-password", {
                 currentPassword: current,
                 newPassword: password,
+                passwordBackup: await passwordBackupChange(vault.member.id,current,password),
                 revokeOtherSessions: true,
               });
               setCurrent("");

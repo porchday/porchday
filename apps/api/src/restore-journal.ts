@@ -151,7 +151,7 @@ export type OriginalPrimaryRecoveryTicket=z.infer<typeof originalPrimaryRecovery
 // Fixed identifiers only. Full row hashes are calculated inside SQL: tokens,
 // credential hashes, addresses and encrypted key material never leave the DB.
 const preservedTables=[
-  'public.auth_user','public.auth_account','public.auth_two_factor','public.auth_session','public.auth_verification',
+  'public.auth_user','public.auth_account','public.auth_signin_passkeys','public.auth_two_factor','public.auth_session','public.auth_verification',
   'public.used_email_links','public.pilot_invitations','public.auth_email_outbox','public.recovery_cases','public.recovery_reviews',
   'public.recovery_evidence','public.security_contact_history','public.staff_users','public.platform_invitation_history',
   'app.members','app.device_keys','app.encrypted_key_backups','app.recovery_keys','app.integration_grants',

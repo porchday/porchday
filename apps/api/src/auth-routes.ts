@@ -1,3 +1,6 @@
+import {hashPassword} from 'better-auth/crypto';
+import {passwordBackupChangeSchema} from './password-backup';
+import {readMfaPolicy} from './mfa-policy';
 import {recoveryConfirmationCookie} from './recent-auth';
 import {readVerificationResult,verificationRedirect} from './verification-result';
 import {logoutJournalTiming,measureJournalPhase} from './journal-timing';
@@ -30,13 +33,18 @@ function reject(
 ): never {
   throw new AuthRejection(code, status);
 }
+const passkeyRoutes=["two-factor/passkey/register-options","two-factor/passkey/register","two-factor/passkey/options","two-factor/passkey/verify"];
 const allowed = new Set([
+  ...passkeyRoutes,
+  "password-parameters","password-format","password-quality","upgrade-password-credential",
   "confirm-password",
   "invitation-policy",
+  "handle-availability",
   "sign-in/email",
   "sign-up/email",
   "sign-out",
   "get-session",
+  "mfa-status",
   "verify-email",
   "request-password-reset",
   "reset-password",
@@ -53,8 +61,10 @@ const allowed = new Set([
   "two-factor/verify-backup-code",
   "two-factor/generate-backup-codes",
 ]);
-const readRoutes = new Set(["get-session", "list-sessions", "verify-email"]);
+const readRoutes = new Set(["get-session", "password-format", "mfa-status", "list-sessions", "verify-email"]);
 const freshSessionRoutes = new Set([
+  "upgrade-password-credential",
+  "two-factor/passkey/register-options","two-factor/passkey/register",
   "change-password",
   "change-email",
   "revoke-session",
@@ -65,6 +75,7 @@ const freshSessionRoutes = new Set([
   "two-factor/generate-backup-codes",
 ]);
 const factorChecks = new Set([
+  "two-factor/passkey/options","two-factor/passkey/verify",
   "two-factor/verify-totp",
   "two-factor/verify-backup-code",
 ]);
@@ -87,6 +98,7 @@ type Authorization = {
   memberId: string;
   journal: boolean;
   sessionId?: string;
+  factorChallenge?: string;
   auth?: ReturnType<typeof createAuth>;
   changedEmailUser?: { id: string; email: string; newEmail: string };
   emailTokenHash?: string;
@@ -251,6 +263,10 @@ async function authorize(
       ["hold", "deleted", "deleting", "suspended"].includes(status)
     )
       reject("ACCOUNT_UNAVAILABLE", 403);
+    if(path==='two-factor/disable'||path==='two-factor/enable'){
+      const policy=await readMfaPolicy(pool,session.user.id);
+      if(policy.required&&(path==='two-factor/disable'||policy.enabled))reject('MFA_REQUIRED',403);
+    }
     return { memberId: session.user.id, sessionId: session.session.id, auth, journal: path !== "confirm-password" };
   }
   if (factorChecks.has(path)) {
@@ -281,7 +297,8 @@ async function authorize(
     // consumption must be durable so a restore cannot revive a used code.
     return {
       memberId: account.id,
-      journal: path === "two-factor/verify-backup-code",
+      factorChallenge:challenge,
+      journal: path === "two-factor/verify-backup-code" || path === "two-factor/passkey/verify",
     };
   }
   return reject("UNAUTHORIZED", 401);
@@ -328,7 +345,7 @@ authRoutes.all("/*", async (c) => {
       expires_at=CASE WHEN auth_rate_limits.expires_at<now() THEN now()+interval '1 minute' ELSE auth_rate_limits.expires_at END RETURNING count`,
       [key],
     ));
-    if (limited.rows[0].count > (path === "get-session" ? 60 : 10))
+    if (limited.rows[0].count > (path === "get-session" ? 60 : path === "handle-availability" ? 30 : 10))
       reject("RATE_LIMIT", 429);
     let incoming: Record<string, unknown> = {};
     if (c.req.method === "POST") {
@@ -347,22 +364,58 @@ authRoutes.all("/*", async (c) => {
       )
         reject("INVALID_CALLBACK", 403);
       if (
-        factorChecks.has(path) &&
+        !passkeyRoutes.includes(path) && factorChecks.has(path) &&
         (typeof incoming.code !== "string" ||
           incoming.code.length > 100 ||
           incoming.code.length < 1)
       )
         reject("INVALID_CODE");
     }
+    if(path==='password-quality'){
+      if(typeof incoming.prefix!=='string'||!/^[A-F0-9]{5}$/.test(incoming.prefix))reject('INVALID_BODY');
+      const upstream=await fetch('https://api.pwnedpasswords.com/range/'+incoming.prefix,{headers:{'Add-Padding':'true'},signal:AbortSignal.timeout(8000)});
+      if(!upstream.ok)throw Error('Password safety service unavailable');
+      const suffixes=await upstream.text();if(suffixes.length>500000)throw Error('Invalid password safety response');
+      return c.json({suffixes});
+    }
+    if(path==='password-parameters'){
+      const email=String(incoming.email??'').trim().toLowerCase();if(!email||email.length>254)reject('INVALID_EMAIL');
+      const row=(await physicalPool.query('SELECT password_salt FROM public.auth_user WHERE lower(email)=$1',[email])).rows[0];
+      // Unknown and legacy accounts receive an indistinguishable stable salt.
+      const key=await crypto.subtle.importKey('raw',new TextEncoder().encode(c.env.BETTER_AUTH_SECRET),{name:'HMAC',hash:'SHA-256'},false,['sign']);
+      const dummy=Buffer.from(await crypto.subtle.sign('HMAC',key,new TextEncoder().encode('password-parameters:'+email))).subarray(0,16).toString('base64');
+      c.header('Cache-Control','no-store');return c.json({salt:row?.password_salt??dummy});
+    }
+    if(path==='password-format'){
+      const session=await createAuth(c.env,physicalPool).api.getSession({headers:c.req.raw.headers});if(!session?.user.emailVerified)reject('UNAUTHORIZED',401);
+      c.header('Cache-Control','no-store');return c.json({salt:(await physicalPool.query('SELECT password_salt FROM public.auth_user WHERE id=$1',[session.user.id])).rows[0]?.password_salt??null});
+    }
+    if(path==='mfa-status'){
+      const session=await createAuth(c.env,physicalPool).api.getSession({headers:c.req.raw.headers});
+      if(!session?.user.emailVerified)reject('UNAUTHORIZED',401);
+      c.header('Cache-Control','no-store');
+      return c.json(await readMfaPolicy(physicalPool,session.user.id));
+    }
+    if (path === "handle-availability") {
+      c.header("Cache-Control", "no-store");
+      const candidate = String(incoming.handle || "").trim().toLowerCase();
+      const token = incoming.inviteCode;
+      if (!/^[a-z0-9_]{3,24}$/.test(candidate)) reject("INVALID_HANDLE");
+      if (typeof token !== "string" || !/^[A-Za-z0-9_-]{24,128}$/.test(token)) reject("INVALID_INVITATION",403);
+      const result = await physicalPool.query('SELECT app.signup_handle_available($1,$2) AS available',[await hashToken(token),candidate]);
+      if (result.rows[0]?.available == null) reject("INVALID_INVITATION",403);
+      return c.json({available: result.rows[0].available});
+    }
     if (path === "invitation-policy") {
+      c.header("Cache-Control", "no-store");
       const token = incoming.inviteCode;
       if (typeof token !== "string" || !/^[A-Za-z0-9_-]{24,128}$/.test(token)) reject("INVALID_INVITATION", 403);
       const invitation = await physicalPool.query(
-        "SELECT connection_kind,connection_history,expires_at FROM public.pilot_invitations WHERE token_hash=$1 AND consumed_user IS NULL AND expires_at>now()",
+        "SELECT email,connection_kind,connection_history,expires_at FROM public.pilot_invitations WHERE token_hash=$1 AND consumed_user IS NULL AND expires_at>now() AND revoked_at IS NULL",
         [await hashToken(token)],
       );
       if (!invitation.rowCount) reject("INVALID_INVITATION", 403);
-      return c.json({ accepted: true, ...(incoming.details === true ? {kind: invitation.rows[0].connection_kind, history: invitation.rows[0].connection_history, expiresAt: invitation.rows[0].expires_at} : {}) });
+      return c.json({ accepted: true, ...(incoming.details === true ? {email: invitation.rows[0].email, kind: invitation.rows[0].connection_kind, history: invitation.rows[0].connection_history, expiresAt: invitation.rows[0].expires_at} : {}) });
     }
     const proof = sensitive(path)
       ? await measureJournalPhase(logoutTiming,'initial_authorization',()=>authorize(c, physicalPool, path, incoming))
@@ -511,7 +564,25 @@ authRoutes.all("/*", async (c) => {
             });
           }
 
-          const auth = createAuth(c.env, pool, signupId, true);
+          if(incoming.passwordSalt!==undefined&&(!['sign-up/email','change-password','reset-password','upgrade-password-credential'].includes(path)||typeof incoming.passwordSalt!=='string'||!/^[A-Za-z0-9+/]{22}==$/.test(incoming.passwordSalt)))reject('INVALID_BODY');
+          let provisionError: unknown;
+          const auth = createAuth(c.env, pool, signupId, true, true, error => { provisionError = error; },typeof incoming.passwordSalt==='string');
+          if(path==='upgrade-password-credential'){
+            if(!checked?.sessionId)reject('UNAUTHORIZED',401);
+            const account=(await pool.query('SELECT password_salt,"twoFactorEnabled",mfa_required FROM public.auth_user WHERE id=$1',[checked.memberId])).rows[0];
+            if(account.password_salt)return c.json({ok:true});
+            if(account.mfa_required&&!account.twoFactorEnabled)reject('MFA_REQUIRED',403);
+            if(typeof incoming.currentPassword!=='string'||typeof incoming.newPassword!=='string'||!/^[A-Za-z0-9_-]{43}$/.test(incoming.newPassword)||typeof incoming.passwordSalt!=='string')reject('INVALID_BODY');
+            const verified=await auth.api.verifyPassword({headers:request.headers,body:{password:incoming.currentPassword},asResponse:true});if(!verified.ok)reject('INVALID_PASSWORD');
+            await pool.query(`UPDATE public.auth_account SET password=$1,"updatedAt"=now() WHERE "userId"=$2 AND "providerId"='credential'`,[await hashPassword(incoming.newPassword),checked.memberId]);
+            await pool.query('UPDATE public.auth_user SET password_salt=$1,credentials_changed_at=now() WHERE id=$2',[incoming.passwordSalt,checked.memberId]);
+            await pool.query('DELETE FROM public.auth_session WHERE "userId"=$1 AND id<>$2',[checked.memberId,checked.sessionId]);
+            return c.json({ok:true});
+          }
+          if(passkeyRoutes.includes(path)){
+            if(!checked)reject('UNAUTHORIZED',401);
+            return auth.api.signinPasskey({headers:request.headers,body:{memberId:checked.memberId,sessionId:checked.sessionId,factorChallenge:checked.factorChallenge,action:path.split('/').at(-1) as 'register-options'|'register'|'options'|'verify',response:incoming.response},asResponse:true});
+          }
           if(path==='confirm-password'){
             if(!checked?.sessionId||incoming.memberId!==checked.memberId)reject('UNAUTHORIZED',401);
             if(typeof incoming.password!=='string'||incoming.password.length<1||incoming.password.length>128)reject('INVALID_PASSWORD');
@@ -530,14 +601,56 @@ authRoutes.all("/*", async (c) => {
             // to the context: failed commit responses must never inherit it.
             return new Response(JSON.stringify({ok:true}),{headers:{'Content-Type':'application/json','Cache-Control':'no-store','Set-Cookie':await recoveryConfirmationCookie(c,checked.memberId,checked.sessionId)}});
           }
+          let passwordBackupChange: ReturnType<typeof passwordBackupChangeSchema.parse> | undefined;
+          if(path==='change-password' && checked?.memberId){
+            const stored=(await pool.query('SELECT app.auth_password_backup($1::uuid) AS capsule',[checked.memberId])).rows[0]?.capsule;
+            if(stored){
+              const parsed=passwordBackupChangeSchema.safeParse(incoming.passwordBackup);
+              if(!parsed.success)reject('PASSWORD_BACKUP_REQUIRED');
+              passwordBackupChange=parsed.data;
+              if(JSON.stringify(stored)!==JSON.stringify(passwordBackupChange.previous)){
+                // JSONB key ordering differs; compare in SQL below, before changing the credential.
+                const same=(await pool.query('SELECT app.auth_password_backup($1::uuid)=$2::jsonb AS same',[checked.memberId,JSON.stringify(passwordBackupChange.previous)])).rows[0]?.same;
+                if(!same)reject('PASSWORD_BACKUP_CHANGED');
+              }
+            }
+          }
           if (path === "change-password" && request.method === "POST")
             request = new Request(request.url, {
               method: "POST",
               headers: request.headers,
               body: JSON.stringify({ ...incoming, revokeOtherSessions: true }),
             });
-          const response = await auth.handler(request);
+          // A successful enrollment must not upgrade other password-only sessions.
+          let enrollmentSessions:string[]=[];
+          if(path==='two-factor/verify-totp'&&checked?.memberId){
+            const policy=await readMfaPolicy(pool,checked.memberId);
+            if(policy.required&&!policy.enabled)enrollmentSessions=(await pool.query('SELECT id FROM public.auth_session WHERE "userId"=$1',[checked.memberId])).rows.map(r=>r.id);
+          }
+          let response = await auth.handler(request);
+          if(path==='sign-in/email'&&response.ok&&memberToLock){
+            const body=await response.clone().json() as Record<string,unknown>;
+            if(body.twoFactorRedirect){
+              const passkeys=(await pool.query('SELECT 1 FROM public.auth_signin_passkeys WHERE "userId"=$1 LIMIT 1',[memberToLock])).rowCount;
+              if(passkeys)response=new Response(JSON.stringify({...body,twoFactorMethods:[...(Array.isArray(body.twoFactorMethods)?body.twoFactorMethods:[]),'passkey']}),{status:response.status,headers:response.headers});
+            }
+          }
+          if(response.ok&&['sign-up/email','change-password','reset-password'].includes(path)){
+            const id=signupId??memberToLock;
+            if(id)await pool.query('UPDATE public.auth_user SET password_salt=$1 WHERE id=$2',[incoming.passwordSalt??null,id]);
+          }
+          // Better Auth can turn hook failures into a response; preserve the database
+          // error so the outer transaction rolls back before returning a field error.
+          if (provisionError) throw provisionError;
+          if(response.ok&&enrollmentSessions.length&&checked?.memberId){
+            const policy=await readMfaPolicy(pool,checked.memberId);
+            if(policy.enabled)await pool.query('DELETE FROM public.auth_session WHERE "userId"=$1 AND id=ANY($2::text[])',[checked.memberId,enrollmentSessions]);
+          }
           if (path === "change-password" && response.ok && memberToLock) {
+            if(passwordBackupChange){
+              const saved=(await pool.query('SELECT app.auth_replace_password_backup($1::uuid,$2::jsonb,$3::jsonb) AS saved',[memberToLock,JSON.stringify(passwordBackupChange.previous),JSON.stringify(passwordBackupChange.next)])).rows[0]?.saved;
+              if(!saved)throw Error('Password backup changed during password update');
+            }
             await pool.query(
               'DELETE FROM public.auth_session WHERE "userId"=$1',
               [memberToLock],
@@ -666,7 +779,13 @@ authRoutes.all("/*", async (c) => {
     }
     return response;
   } catch (error) {
-    if (error instanceof ConfirmedTransactionRollback) error = error.originalError;
+    if (error instanceof ConfirmedTransactionRollback) {
+      error = error.originalError;
+      const dbError = error as {code?: string; constraint?: string};
+      if (path === "sign-up/email" && dbError?.code === "23505" &&
+          ["profiles_handle_key", "pilot_invitation_handle"].includes(dbError.constraint || ""))
+        return c.json({error: {code: "HANDLE_TAKEN", message: "That handle is already taken. Try another."}}, 409);
+    }
     if (browserVerification)
       return verificationRedirect(c, error instanceof AuthRejection ? error.code === "LINK_ALREADY_USED" ? "used" : error.code === "LINK_EXPIRED" ? "expired" : error.code === "RATE_LIMIT" ? "unavailable" : "invalid" : "unavailable");
     if (error instanceof AuthRejection)

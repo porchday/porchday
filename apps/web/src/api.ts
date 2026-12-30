@@ -1,3 +1,4 @@
+import {passwordAuthBody} from './password-auth';
 import {invalidatePhotos,type PhotoInvalidation} from "./photo-cache";
 import {causalRequestHeaders} from './causal-links';
 import { withPendingSave } from "./pending-saves";
@@ -85,7 +86,7 @@ export class ApiError extends Error {
           ALBUM_AUDIENCE_BLOCKED: "A blocked person is still in this album. Resolve its membership before sharing again.",
           ALBUM_MEMBER_LIMIT: "An album can include up to 300 people.",
           RECENT_AUTH_REQUIRED:
-            "For this security-sensitive action, sign out and sign in again, then return here. Your draft remains until you leave.",
+            "Sign out and sign in again, then try again.",
           AUDIENCE_CHANGED:
             "Your sharing audience changed. Review the audience and submit again to encrypt for the current recipients.",
           CONNECTION_LIMIT:
@@ -188,8 +189,8 @@ export const patch = <T = Json>(path: string, data: unknown) =>
   request<T>(path, { method: "PATCH", body: JSON.stringify(data),headers:causalRequestHeaders(data) });
 export const del = <T = Json>(path: string) =>
   request<T>(path, { method: "DELETE" });
-export const auth = <T = Json>(path: string, data: unknown) =>
-  post<T>(`/api/auth/${path}`, data);
+export const auth = async <T = Json>(path: string, data: unknown) =>
+  post<T>(`/api/auth/${path}`, await passwordAuthBody(path,data as Json));
 export function items<T>(value: any): T[] {
   return Array.isArray(value)
     ? value

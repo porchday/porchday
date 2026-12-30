@@ -10,7 +10,8 @@
     "./reactions": "./src/reactions.ts",
     "./photos": "./src/photos.ts",
     "./video": "./src/video.ts",
-    "./recovery": "./src/recovery.ts"
+    "./recovery": "./src/recovery.ts",
+    "./password-backup": "./src/password-backup.ts"
   },
   "scripts": {
     "test": "node --test test/*.test.ts",

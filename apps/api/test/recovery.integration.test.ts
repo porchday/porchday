@@ -308,7 +308,7 @@ test.skipIf(!base)(
     let caseId: string | undefined;
     try {
       await owner.query(
-        'INSERT INTO public.auth_user(id,name,email,"emailVerified") VALUES($1,$2,$3,true)',
+        'INSERT INTO public.auth_user(id,name,email,"emailVerified",mfa_required) VALUES($1,$2,$3,true,false)',
         [id, handle, oldEmail],
       );
       await owner.query("SELECT app.auth_provision_member($1::uuid,$2)", [

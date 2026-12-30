@@ -74,7 +74,7 @@ describe("client expiration and sharing semantics", () => {
   it("explains reauthentication and changed audience without retrying silently", () => {
     expect(
       new ApiError(403, { error: { code: "RECENT_AUTH_REQUIRED" } }).message,
-    ).toContain("sign out and sign in again");
+    ).toContain("Sign out and sign in again");
     expect(
       new ApiError(409, { error: { code: "AUDIENCE_CHANGED" } }).message,
     ).toContain("Review the audience");

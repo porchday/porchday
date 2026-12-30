@@ -24,6 +24,7 @@ const suite=base?describe:describe.skip;
 const suffix=randomUUID().replaceAll('-','');
 const database='porchday_session_joins_'+suffix,role='porchday_session_auth_'+suffix;
 let admin:Pool,owner:Pool,env:Env;
+const legacyMember=randomUUID();
 const runtimePools:Pool[]=[];
 type QueryKind='schema_path'|'schema_columns'|'joined_session_user'|'session'|'user'|'member_status'|'other';
 function runtimePool(){
@@ -36,7 +37,7 @@ function runtimePool(){
    // Only fixed categories are retained; never query arguments, cookies, tokens or raw SQL.
    queries.push(/current_schemas/i.test(sql)?'schema_path':/pg_catalog|information_schema/i.test(sql)?'schema_columns':
     /left join/i.test(sql)&&/auth_session/.test(sql)?'joined_session_user':/auth_session/.test(sql)?'session':
-    /auth_user/.test(sql)?'user':/auth_member_status/.test(sql)?'member_status':'other');
+    /auth_member_status/.test(sql)?'member_status':/auth_user/.test(sql)?'user':'other');
    return Reflect.apply(original,client,args);
   }) as typeof client.query;
  });
@@ -44,7 +45,7 @@ function runtimePool(){
 }
 async function person(){
  const memberId=randomUUID(),sessionId=randomUUID(),token=randomUUID();
- await owner.query('INSERT INTO public.auth_user(id,name,email,"emailVerified") VALUES($1,$2,$3,true)',[memberId,'Synthetic session',memberId+'@example.test']);
+ await owner.query('INSERT INTO public.auth_user(id,name,email,"emailVerified",mfa_required) VALUES($1,$2,$3,true,false)',[memberId,'Synthetic session',memberId+'@example.test']);
  await owner.query('SELECT app.auth_provision_member($1::uuid,$2)',[memberId,'j_'+memberId.replaceAll('-','').slice(0,16)]);
  const result=await owner.query('INSERT INTO public.auth_session(id,"expiresAt",token,"userId") VALUES($1,now()+interval\'7 days\',$2,$3) RETURNING "createdAt"',[sessionId,token,memberId]);
  const cookie=(await serializeSignedCookie('better-auth.session_token',token,env.BETTER_AUTH_SECRET)).split(';')[0];
@@ -58,7 +59,10 @@ suite('joined session reads through the restricted PostgreSQL auth role',()=>{
   await admin.query('CREATE DATABASE '+database);url.pathname='/'+database;
   owner=new Pool({connectionString:url.href,max:1});
   for(const name of(await readdir(new URL('../migrations/',import.meta.url))).filter(n=>n.endsWith('.sql')).sort())
+  {
+   if(name==='083_required_new_account_mfa.sql')await owner.query('INSERT INTO public.auth_user(id,name,email) VALUES($1,$1,$2)',[legacyMember,legacyMember+'@example.test']);
    await owner.query(await readFile(new URL('../migrations/'+name,import.meta.url),'utf8'));
+  }
   await owner.query(`CREATE ROLE ${role} LOGIN PASSWORD 'synthetic-session-joins' IN ROLE porchday_auth`);
   url.username=role;url.password='synthetic-session-joins';
   env={APP_URL:'http://localhost:8787',ENVIRONMENT:'development',BETTER_AUTH_SECRET:'synthetic-session-key-more-than-thirty-two-characters',HYPERDRIVE_AUTH:{connectionString:url.href}} as unknown as Env;
@@ -80,6 +84,12 @@ suite('joined session reads through the restricted PostgreSQL auth role',()=>{
    await admin.query('DROP DATABASE IF EXISTS '+database);
    await admin.query('DROP ROLE IF EXISTS '+role);
   }finally{await admin.end();}
+ });
+ it('grandfathers existing rows while requiring MFA for every subsequent account',async()=>{
+  expect((await owner.query('SELECT mfa_required FROM public.auth_user WHERE id=$1',[legacyMember])).rows[0].mfa_required).toBe(false);
+  const id=randomUUID();
+  const {rows}=await owner.query('INSERT INTO public.auth_user(id,name,email) VALUES($1,$1,$2) RETURNING mfa_required',[id,id+'@example.test']);
+  expect(rows[0].mfa_required).toBe(true);
  });
  it.each([false,true])('uses one session/user query and retains schema/status reads (transaction config=%s)',async inTransaction=>{
   const actor=await person(),other=await person(),{pool,queries}=runtimePool();
@@ -126,6 +136,12 @@ suite('joined session reads through the restricted PostgreSQL auth role',()=>{
    finally{await Promise.allSettled(pending.splice(0));}
   };
   expect(await(await call('/api/v1/feed')).json()).toEqual({memberId:actor.memberId,authTime:actor.createdAt.getTime()});
+  await owner.query('UPDATE public.auth_user SET mfa_required=true WHERE id=$1',[actor.memberId]);
+  expect(await(await call('/api/v1/feed')).json()).toMatchObject({error:{code:'MFA_SETUP_REQUIRED'}});
+  expect((await call('/api/v1/me')).status).toBe(403);
+  await owner.query('UPDATE public.auth_user SET "twoFactorEnabled"=true WHERE id=$1',[actor.memberId]);
+  expect((await call('/api/v1/me')).status).toBe(200);
+  await owner.query('UPDATE public.auth_user SET mfa_required=false,"twoFactorEnabled"=false WHERE id=$1',[actor.memberId]);
   await owner.query('UPDATE public.auth_user SET "emailVerified"=false WHERE id=$1',[actor.memberId]);
   expect((await call('/api/v1/feed')).status).toBe(401);
   await owner.query('UPDATE public.auth_user SET "emailVerified"=true WHERE id=$1',[actor.memberId]);

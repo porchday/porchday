@@ -45,7 +45,9 @@ export function EmailSettings() {
     </section>
   );
 }
-export function MfaSettings() {
+export function MfaSettings({required=false,onEnabled}:{required?:boolean;onEnabled?:()=>Promise<void>}={}) {
+  const [policyRequired,setPolicyRequired]=useState(required);
+  const [loadError,setLoadError]=useState(false);
   const [enabled, setEnabled] = useState<boolean | null>(null);
   const [password, setPassword] = useState("");
   const [setup, setSetup] = useState<{
@@ -57,15 +59,17 @@ export function MfaSettings() {
   const [saved, setSaved] = useState(false);
   const action = useAction();
   useEffect(() => {
-    get("/api/auth/get-session")
-      .then((r) => setEnabled(!!r.user?.twoFactorEnabled))
-      .catch(() => setEnabled(null));
+    get("/api/auth/mfa-status")
+      .then((r) => {setEnabled(!!r.enabled);setPolicyRequired(required||!!r.required);})
+      .catch(() => setLoadError(true));
   }, []);
   async function begin(e: React.FormEvent) {
     e.preventDefault();
     await action.run(async () => {
       const r = await auth("two-factor/enable", { password });
       setPassword("");
+      setSaved(false);
+      setCode("");
       setSetup({
         uri: r.totpURI,
         codes: r.backupCodes,
@@ -80,20 +84,23 @@ export function MfaSettings() {
   }
   async function finish(e: React.FormEvent) {
     e.preventDefault();
+    if (!saved || !/^\d{6}$/.test(code) || action.busy) return;
     await action.run(async () => {
       await auth("two-factor/verify-totp", { code, trustDevice: false });
       setCode("");
       setSetup(null);
       setEnabled(true);
+      await onEnabled?.();
     }, "Your account now requires an authenticator or one-time backup code at sign-in.");
   }
   return (
-    <section className="panel form-stack">
-      <h2>Two-step sign-in (optional)</h2>
+    <section className="panel form-stack" data-diagnostic-private>
+      <h2>Two-factor authentication (2FA)</h2>
+      {policyRequired&&!enabled&&<p>Set up 2FA to continue.</p>}
       <p>
-        This asks for a code from an authenticator app when you sign in, in addition to your password. It helps stop someone else signing in. It does not recover lost photos or posts; use your recovery note or spare key for that.
+        2FA adds a verification step when you sign in.
       </p>
-      {setup ? (
+      {loadError ? <Alert>Could not check 2FA. Reload to try again.</Alert> : enabled===null ? <p role="status">Checking sign-in security…</p> : setup ? (
         <form className="form-stack" onSubmit={finish}>
           <p>
             Scan this code with your authenticator. The QR code is generated
@@ -163,9 +170,12 @@ export function MfaSettings() {
             required
           />
           <Button variant="primary" busy={action.busy} disabled={!saved}>
-            Verify & enable two-step sign-in
+            Verify & enable 2FA
           </Button>
         </form>
+      ) : enabled && policyRequired ? (
+        <><Alert success>2FA is enabled and required for this account.</Alert>
+        {onEnabled&&<Button variant="primary" onClick={()=>onEnabled()}>Continue to Porchday</Button>}</>
       ) : enabled ? (
         <form
           className="form-stack"
@@ -175,12 +185,12 @@ export function MfaSettings() {
               await auth("two-factor/disable", { password });
               setPassword("");
               setEnabled(false);
-            }, "Two-step sign-in has been turned off.");
+            }, "2FA has been turned off.");
           }}
         >
-          <Alert success>Two-step sign-in is enabled.</Alert>
+          <Alert success>2FA is enabled.</Alert>
           <Field
-            label="Password to disable two-step sign-in"
+            label="Password to disable 2FA"
             type="password"
             autoComplete="current-password"
             value={password}
@@ -188,7 +198,7 @@ export function MfaSettings() {
             required
           />
           <Button variant="outline" busy={action.busy}>
-            Disable two-step sign-in
+            Disable 2FA
           </Button>
         </form>
       ) : (

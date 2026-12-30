@@ -2815,9 +2815,9 @@ hr {
   color: #ae7c61;
 }
 .small-copy {
-  font-size: 10px !important;
+  font-size: calc(1rem * 11 / 14);
   color: #98a488;
-  line-height: 1.8 !important;
+  line-height: 1.5;
 }
 .update-banner {
   padding: 10px 30px;
@@ -4200,6 +4200,10 @@ hr {
   border: 1px solid var(--line);
   border-radius: 8px;
   align-self: center;
+}
+.mfa-enrollment details > .mfa-qr {
+  display: block;
+  margin-inline: auto;
 }
 .backup-codes {
   display: grid;

@@ -62,6 +62,22 @@ final class NativeMemberBootstrapTests: XCTestCase {
         }
     }
 
+    @MainActor func testRequiredMfaRestoreShowsEnrollmentWithoutUnlockingVault() async {
+        let model = AppModel()
+        await model.restore(bootstrapRequest: { _ in
+            throw PorchError.api(code: "MFA_SETUP_REQUIRED", message: "Set up 2FA", details: .null)
+        })
+        XCTAssertTrue(model.needsMfaSetup)
+        XCTAssertFalse(model.needsTwoFactor)
+        XCTAssertNil(model.member)
+        XCTAssertNil(model.error)
+        XCTAssertFalse(model.vault.unlocked)
+        await model.restore(bootstrapRequest: { _ in
+            throw PorchError.api(code: "UNAUTHORIZED", message: "Sign in", details: .null)
+        })
+        XCTAssertFalse(model.needsMfaSetup)
+    }
+
     func testAccountHoldAndTransportFailuresRemainVisible() {
         XCTAssertFalse(NativeMemberBootstrap.isSignedOut(PorchError.api(code: "ACCOUNT_UNAVAILABLE", message: "Held", details: .null)))
         XCTAssertFalse(NativeMemberBootstrap.isSignedOut(URLError(.timedOut)))

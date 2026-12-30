@@ -1,10 +1,26 @@
+import {passwordSignIn} from './password-auth';
+import {startAuthentication} from '@simplewebauthn/browser';
+import {prepareLoginKey,bindLoginKey,clearLoginKey,discardEnrollmentPassword} from './login-key';
 import { loginDestination } from "./routes";
 import React, { useEffect, useRef, useState } from "react";
-import { auth, post, localDate } from "./api";
+import { ApiError, auth, post, localDate, displayTimeZone } from "./api";
 import { Logo, Icon, Button, Field, Alert, ActionFeedback, useAction, navigate } from "./ui";
-export function PublicHeader({ member = false }: { member?: boolean }) {
+function invitationExpiryLabel(value: string) {
+  const date = new Date(value);
+  const minute = Number(new Intl.DateTimeFormat("en-US", {
+    minute: "numeric", timeZone: displayTimeZone(), numberingSystem: "latn",
+  }).format(date));
+  // Round in the displayed timezone, including zones with quarter-hour offsets.
+  date.setTime(date.getTime() - (minute % 30) * 60_000 - date.getSeconds() * 1000 - date.getMilliseconds());
+  const timeZone = displayTimeZone();
+  const day = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeZone }).format(date);
+  const time = new Intl.DateTimeFormat(undefined, { timeStyle: "short", timeZone }).format(date);
+  return `${day} at ${time}`;
+}
+
+export function PublicHeader({ member = false, authPage = false }: { member?: boolean; authPage?: boolean }) {
   return (
-    <header className="public-header wrap">
+    <header className={`public-header wrap${authPage ? " auth-header" : ""}`}>
       <div className="homemade-sign">
         <Logo />
       </div>
@@ -58,6 +74,13 @@ export function Landing() {
     <PublicFooter member />
   </>;
 }
+function AuthNavigation({ login = false, onResend }: { login?: boolean; onResend?: React.MouseEventHandler<HTMLAnchorElement> }) {
+  return <nav className="auth-bottom auth-navigation" aria-label="Account help">
+    <span>{login ? <>Have an invitation? <a href="/join">Join Porchday</a></> : <>Already have an account? <a href="/login">Log in</a></>}</span>
+    <div className="auth-secondary-links"><a href="/verify" onClick={onResend}>Resend email verification</a><span aria-hidden="true">·</span><a href="/stolen-account">My account was stolen</a></div>
+  </nav>;
+}
+
 export function AuthPage({
   mode,
   onSignedIn,
@@ -71,21 +94,54 @@ export function AuthPage({
   const [email, setEmail] = useState(() => { try { return sessionStorage.getItem("porchday.signup-email") || ""; } catch { return ""; } });
   const [password, setPassword] = useState("");
   const [handle, setHandle] = useState("");
+  const [handleError, setHandleError] = useState("");
+  const [handleChecking, setHandleChecking] = useState(false);
+  const [handleResult, setHandleResult] = useState("");
   const [invite, setInvite] = useState(() =>
     new URLSearchParams((location.hash || "").slice(1)).get("invite") ||
     query.get("invite") || "",
   );
+  useEffect(() => {
+    if (mode !== "join") return;
+    const readInvitation = () => {
+      const next = new URLSearchParams(location.hash.slice(1)).get("invite");
+      if (next !== null) setInvite(next);
+    };
+    window.addEventListener("hashchange", readInvitation);
+    return () => window.removeEventListener("hashchange", readInvitation);
+  }, [mode]);
   const [adult, setAdult] = useState(false);
   const [rules, setRules] = useState(false);
   const [done, setDone] = useState(false);
   const successHeading = useRef<HTMLHeadingElement>(null);
   useEffect(() => { if (done) successHeading.current?.focus(); }, [done]);
   const [secondFactor, setSecondFactor] = useState(false);
+  const [passkeyFactor,setPasskeyFactor]=useState(false);
   const [factorCode, setFactorCode] = useState("");
   const [backupCode, setBackupCode] = useState(false);
   const action = useAction();
-  const [invitationContext, setInvitationContext] = useState<{kind?: string; history?: string; expiresAt?: string} | null>(null);
+  const [invitationContext, setInvitationContext] = useState<{email?: string; kind?: string; history?: string; expiresAt?: string} | null>(null);
   const [invitationError, setInvitationError] = useState("");
+  useEffect(() => {
+    setHandleError(""); setHandleResult(""); setHandleChecking(false);
+    if (mode !== "join" || !invitationContext || !handle) return;
+    let active = true;
+    const timer = setTimeout(async () => {
+      if (!/^[a-z0-9_]{3,24}$/.test(handle)) {
+        setHandleError("Use 3–24 letters, numbers, or underscores."); return;
+      }
+      setHandleChecking(true);
+      try {
+        const result = await auth<{available: boolean}>("handle-availability", {handle, inviteCode: invite});
+        if (!active) return;
+        if (result.available) setHandleResult("That handle is available. ");
+        else setHandleError("That handle is already taken. Try another. Use 3–24 letters, numbers, or underscores.");
+      } catch {
+        if (active) setHandleResult("Couldn’t check availability. We’ll check when you submit. ");
+      } finally { if (active) setHandleChecking(false); }
+    }, 500);
+    return () => { active = false; clearTimeout(timer); };
+  }, [handle, invite, invitationContext, mode]);
   const [verificationState, setVerificationState] = useState<string | null>(null);
   const [resendAt, setResendAt] = useState(0);
   const [now, setNow] = useState(Date.now());
@@ -96,11 +152,13 @@ export function AuthPage({
   }, [resendAt]);
   useEffect(() => {
     setInvitationContext(null); setInvitationError("");
-    if (mode !== "join" || !invite) return;
+    if (mode !== "join") return;
+    setEmail("");
+    if (!invite) return;
     let active = true;
     const timer = setTimeout(() => {
       auth("invitation-policy", {inviteCode: invite, details: true}).then(result => {
-        if (active) setInvitationContext(result);
+        if (active) { setInvitationContext(result); if (result.email) setEmail(result.email); }
       }).catch(() => { if (active) setInvitationError("We couldn’t confirm this invitation. Check the link or code in your invitation email. If you already created your account, log in or resend verification instead."); });
     }, 400);
     return () => { active = false; clearTimeout(timer); };
@@ -130,19 +188,26 @@ export function AuthPage({
     event.preventDefault();
     await action.run(async () => {
       if (secondFactor) {
-        await auth(
+        if(passkeyFactor){
+          const optionsJSON=await auth('two-factor/passkey/options',{});
+          const response=await startAuthentication({optionsJSON:optionsJSON as any});
+          await auth('two-factor/passkey/verify',{response});
+        }else await auth(
           backupCode
             ? "two-factor/verify-backup-code"
             : "two-factor/verify-totp",
           { code: factorCode, trustDevice: false },
         );
         setFactorCode("");
+        await bindLoginKey();
         onSignedIn();
         navigate(
           loginDestination(returnTo),
         );
       } else if (join) {
-        await auth("sign-up/email", {
+        if (!invitationContext) return;
+        setHandleError("");
+        try { await auth("sign-up/email", {
           email,
           password,
           name: handle,
@@ -152,6 +217,13 @@ export function AuthPage({
           acceptedRules: rules,
           callbackURL: `${location.origin}/login?verified=1`,
         });
+        } catch (error) {
+          if (error instanceof ApiError && error.code === "HANDLE_TAKEN") {
+            setHandleError("That handle is already taken. Try another. Use 3–24 letters, numbers, or underscores.");
+            return;
+          }
+          throw error;
+        }
         rememberEmail(); setPassword(""); setResendAt(Date.now() + 60_000); setNow(Date.now());
         setDone(true);
       } else if (forgot) {
@@ -174,16 +246,17 @@ export function AuthPage({
         rememberEmail(); setResendAt(Date.now() + 60_000); setNow(Date.now());
         setDone(true);
       } else {
-        const result = await auth("sign-in/email", {
-          email,
-          password,
-          callbackURL: "/",
-        });
+        let result;
+        try {const signed=await passwordSignIn(email,password);result=signed.result;await prepareLoginKey(email,password,signed.credential,signed.legacy);}
+        catch(error){clearLoginKey();throw error;}
         setPassword("");
         try { sessionStorage.removeItem("porchday.signup-email"); } catch { /* optional */ }
         if (result.twoFactorRedirect) {
+          discardEnrollmentPassword();
+          setPasskeyFactor(result.twoFactorMethods?.includes('passkey')===true);
           setSecondFactor(true);
         } else {
+          await bindLoginKey();
           onSignedIn();
           navigate(
             loginDestination(returnTo),
@@ -194,13 +267,12 @@ export function AuthPage({
   }
   return (
     <>
-      <PublicHeader />
-      <main id="main-content" tabIndex={-1} className="auth-layout wrap auth-simple">
+      <PublicHeader authPage />
+      <main id="main-content" tabIndex={-1} className={`auth-layout wrap auth-simple${join ? " auth-join" : ""}`}>
         <section className="auth-card">
-          {mode === "login" && <Tagline />}
           <h1 ref={done ? successHeading : undefined} tabIndex={done ? -1 : undefined}>
             {done ? reset ? "Password updated." : "Check your email." : join
-              ? "Create account"
+              ? "Welcome to Porchday"
               : forgot
                 ? "Reset password"
                 : reset
@@ -209,16 +281,21 @@ export function AuthPage({
                     ? "Verify your email"
                     : verificationState === "verified" ? "Email verified" : "Log in"}
           </h1>
-          {!done && <p>
-            {join
-              ? "Use the email address that received your invitation. You must be 18 or older. After creating your account, verify your email, then log in to set up private sharing."
-              : forgot
-                ? "We’ll email a reset link if there’s an eligible account. Your encryption recovery secret is separate."
-                : reset
-                  ? "Resetting your password won’t unlock your encrypted history or restore lost encryption keys."
-                  : verify
-                    ? "Open the verification link in your email to continue."
-                    : verificationState === "verified" ? "Log in to finish setup. If you opened this link on another device, you can return to the Porchday app to log in." : ""}
+          {!done && join && <>
+            <p className="signup-about">A little space for you and your people. No ads, algorithms, or influencers. Non-profit. <a href="https://github.com/porchday/porchday" target="_blank" rel="noreferrer">Open source</a> under the <a href="https://github.com/porchday/porchday/blob/main/LICENSE" target="_blank" rel="noreferrer">Apache 2.0 license</a>.</p>
+            <p className="signup-invitation">{invitationContext
+              ? `You’re invited to Porchday.${invitationContext.expiresAt ? ` Your invitation expires ${invitationExpiryLabel(invitationContext.expiresAt)}.` : " Let’s get your account set up."}`
+              : "Open your invitation link or enter your code to get started."}</p>
+          </>}
+          {mode === "login" && !done && <Tagline />}
+          {!done && !join && (forgot || reset || verify || verificationState === "verified") && <p>
+            {forgot
+              ? "We’ll email a reset link if there’s an eligible account. Your encryption recovery secret is separate."
+              : reset
+                ? "Resetting your password won’t unlock your encrypted history or restore lost encryption keys."
+                : verify
+                  ? "Open the verification link in your email to continue."
+                  : verificationState === "verified" ? "Log in to finish setup. If you opened this link on another device, you can return to the Porchday app to log in." : ""}
           </p>}
           {done ? (
             <div className="form-success">
@@ -226,22 +303,19 @@ export function AuthPage({
               <p>
                 {reset
                   ? "Your other sessions have been revoked. Log in with your new password."
-                  : join ? `Open the verification email sent to ${email.trim()}. The link expires in 1 hour. Then log in with the password you just chose.`
-                  : verify ? `If ${email.trim()} has an account that needs verification, a new link is on its way. The link expires in 1 hour.`
+                  : join ? `We sent a verification link to ${email.trim()}. It expires in 1 hour.`
+                  : verify ? `If ${email.trim()} needs verification, we’ll send a link. It expires in 1 hour.`
                   : "If the request is eligible, a message with your next step is on its way. Check your spam folder, too."}
               </p>
               {(join || verify) && <>
-                <p>After you verify your email, sign in here. We’ll help you save a recovery note and a spare key for your private photos and posts. You don’t need an existing passkey. Check spam if the email hasn’t arrived.</p>
+                <p>Open the email link to verify your address. If it hasn’t arrived, check your spam folder.</p>
                 <Button busy={action.busy} disabled={now < resendAt} onClick={resend}>{now < resendAt ? `Resend available in ${Math.ceil((resendAt - now) / 1000)}s` : "Resend verification email"}</Button><ActionFeedback error={action.error} notice={action.notice}/>
-                <p className="small-copy">Wrong email address? Use the address that received your invitation. An invitation cannot be transferred to a different address. Ask your inviter for a new invitation if that address is wrong; don’t create another account to correct a typo.</p>
               </>}
-              <a className="button primary" href="/login">
-                {join || verify ? "I’ve verified my email — log in" : "Back to log in"}
-              </a>
+              {!join && !verify && <a className="button primary" href="/login">Back to log in</a>}
             </div>
           ) : (
             <form onSubmit={submit}>
-              {secondFactor && (
+              {secondFactor && !passkeyFactor && (
                 <>
                   <Field
                     label={
@@ -297,9 +371,13 @@ export function AuthPage({
                   </div>
                 )
               )}
-              {!reset && !secondFactor && (
+              {join && !invitationContext && <>
+                <Field label="Invitation code" loading={!!invite && !invitationError} error={invitationError} value={invite} onChange={e => setInvite(e.target.value.trim())} autoComplete="off" required />
+              </>}
+              {!reset && !secondFactor && (!join || !!invitationContext) && (
                 <Field
                   label="Email address"
+                  readOnly={join && !!invitationContext?.email}
                   type="email"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
@@ -308,31 +386,28 @@ export function AuthPage({
                   maxLength={254}
                 />
               )}{" "}
-              {join && (
+              {join && invitationContext && (
                 <>
                   <Field
                     label="Your handle"
-                    help="Your public username. Use 3–24 letters, numbers, or underscores."
+                    prefix="@"
+                    error={handleError}
+                    loading={handleChecking}
+                    help={handleError ? undefined : `${handleResult}Use 3–24 letters, numbers, or underscores.`}
                     value={handle}
-                    onChange={(e) => setHandle(e.target.value.toLowerCase())}
+                    onChange={(e) => { setHandle(e.target.value.toLowerCase()); setHandleError(""); }}
                     pattern="[a-z0-9_]{3,24}"
                     minLength={3}
                     maxLength={24}
                     autoComplete="username"
                     required
                   />
-                  <Alert>{invitationError}</Alert>
-                  {invitationContext ? <>
-                    <p role="status">Invitation ready.{invitationContext.expiresAt && ` Expires ${localDate(invitationContext.expiresAt)}.`}</p>
-                    <details><summary>Use a different invitation code</summary><Field label="Invitation code" value={invite} onChange={e => setInvite(e.target.value.trim())} autoComplete="off" required /></details>
-                  </> : <Field label="Invitation code" value={invite} onChange={e => setInvite(e.target.value.trim())} autoComplete="off" required />}
-                  <p className="small-copy">{invitationContext ? invitationContext.kind
-                    ? `Verifying your email connects you to your inviter as ${invitationContext.kind === "family" ? "Family" : "Friends"}. Your inviter shares ${invitationContext.history === "future" ? "only new posts and photos after you connect" : "earlier and future posts and photos for that audience"}. Your own sharing starts with full history for this connection. You can change your sharing choice or label, or disconnect later.`
-                    : "This invitation does not automatically connect you to the inviter."
-                    : "If your invitation includes a Friend or Family connection, verifying your email creates it automatically. Your invitation email explains your inviter’s history choice. Your own sharing starts with full history; you can change it or disconnect later."}</p>
+                  {invitationContext?.kind && <p className="invitation-context">
+                    {`Verifying your email connects you to your inviter as ${invitationContext.kind === "family" ? "Family" : "Friends"}. Your inviter shares ${invitationContext.history === "future" ? "only new posts and photos after you connect" : "earlier and future posts and photos for that audience"}. Your own sharing starts with full history for this connection. You can change your sharing choice or label, or disconnect later.`}
+                  </p>}
                 </>
               )}
-              {!forgot && !verify && !secondFactor && (
+              {!forgot && !verify && !secondFactor && (!join || !!invitationContext) && (
                 <Field
                   label={reset ? "New password" : "Password"}
                   type="password"
@@ -345,14 +420,14 @@ export function AuthPage({
                   onChange={(e) => setPassword(e.target.value)}
                   help={
                     join || reset
-                      ? "Use a unique passphrase of at least 12 characters. You can use a password manager."
+                      ? "A unique passphrase of at least 12 characters."
                       : undefined
                   }
                   required
                 />
               )}
-              {join && (
-                <>
+              {join && invitationContext && (
+                <div className="signup-consent">
                   <label className="check-field">
                     <input
                       type="checkbox"
@@ -381,16 +456,16 @@ export function AuthPage({
                       . I’m a person operating my own account, not an AI agent.
                     </span>
                   </label>
-                </>
+                </div>
               )}
               {!join && !forgot && !reset && !verify && !secondFactor && (
                 <a className="forgot-link" href="/forgot">
                   Forgot password?
                 </a>
               )}
-              <Button type="submit" variant="primary full" busy={action.busy}>
+              {(!join || !!invitationContext) && <Button type="submit" variant="primary full" busy={action.busy}>
                 {secondFactor
-                  ? "Verify & log in"
+                  ? passkeyFactor ? "Verify with your passkey" : "Verify & log in"
                   : join
                     ? "Create my account"
                     : forgot
@@ -401,26 +476,13 @@ export function AuthPage({
                           ? "Resend verification"
                           : "Log in"}
                 <Icon name="arrow" size={18} />
-              </Button>
+              </Button>}
               <ActionFeedback error={action.error} notice={action.notice}/>
             </form>
           )}
-          {!done && verificationState !== "verified" && <div className="auth-bottom">
-            {join ? (
-              <span>
-                Already have an account? <a href="/login">Log in</a>
-              </span>
-            ) : (
-              <span>
-                Have an invitation? <a href="/join">Join Porchday</a>
-              </span>
-            )}
-            {!join && <a href="/verify">Resend email verification</a>}
-            <a href="/stolen-account">My account was stolen</a>
-          </div>}
+          <AuthNavigation login={mode === "login"} onResend={verify ? event => { event.preventDefault(); setDone(false); } : undefined} />
         </section>
       </main>
-      <PublicFooter />
     </>
   );
 }
@@ -521,9 +583,7 @@ export function StolenAccount() {
         <p>
           <a href="/recovery">Resume an existing recovery case</a>
         </p>
-        <p>
-          <a href="/login">Return to log in</a>
-        </p>
+        <AuthNavigation />
       </main>
       <PublicFooter />
     </>
