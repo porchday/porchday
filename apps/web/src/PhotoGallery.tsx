@@ -34,7 +34,7 @@ export function GalleryImage(props:React.ComponentProps<typeof GalleryImageConte
  if(props.photo.media.videoVersion===2||props.photo.media.videoVersion===3){const {photo,onAvailability,...controls}=props;return <PhotoViewer src="" video dimensions={photo.media} photoKey={photo.media.id} alt={photo.media.alt||""} {...controls}><SegmentedVideo key={photo.media.id} media={photo.media} photoProof={photo.photoProof} viewer onAvailability={onAvailability} onExpand={controls.inline?controls.onOpen:undefined}/></PhotoViewer>;}
  return <GalleryImageContent {...props}/>;
 }
-function GalleryImageContent({photo,onAvailability,...controls}:{photo:GalleryPhoto;onAvailability?:(available:boolean)=>void;inline?:boolean;onOpen?:(trigger:HTMLElement)=>void;onPrevious?:()=>void;onNext?:()=>void;busy?:boolean;previousDisabled?:boolean;nextDisabled?:boolean;returnFocus?:HTMLElement;onClose:()=>void;notice?:string}){
+function GalleryImageContent({photo,onAvailability,...controls}:{photo:GalleryPhoto;onAvailability?:(available:boolean)=>void;inline?:boolean;onOpen?:(trigger:HTMLElement)=>void;onPrevious?:()=>void;onNext?:()=>void;onSwipeNext?:()=>void;busy?:boolean;previousDisabled?:boolean;nextDisabled?:boolean;returnFocus?:HTMLElement;onClose:()=>void;notice?:string}){
  const {ref,near:visible}=useNearViewport<HTMLDivElement>(false,1,3);const near=!controls.inline||visible;
  const vault=useVault(),scope=vault.member.id+':'+vault.device.id+':'+vault.keys.map(key=>key.getFingerprint()).sort().join(',');
  const priorScope=useRef(scope);useEffect(()=>{if(priorScope.current!==scope)controls.onClose();priorScope.current=scope;},[scope]);
