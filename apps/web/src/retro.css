@@ -2715,5 +2715,5 @@ figure.video-figure { margin: 0; min-width: 0; width: 100%; }
   .photo-viewer:not(.photo-viewer-inline) .photo-viewer-toolbar button { pointer-events: auto; }
   .photo-viewer:not(.photo-viewer-inline) .photo-viewer-caption-slot { position: absolute; bottom: env(safe-area-inset-bottom); z-index: 1; }
   .photo-viewer:not(.photo-viewer-inline) .photo-viewer-caption-panel { background: #171612b3; }
-  .photo-viewer:not(.photo-viewer-inline):has(.gallery-video, .gallery-legacy-video) .photo-viewer-caption-slot { bottom: max(56px, env(safe-area-inset-bottom)); }
+  .photo-viewer:not(.photo-viewer-inline):has(.gallery-video, .gallery-legacy-video) .photo-viewer-caption-slot { bottom: max(env(safe-area-inset-bottom), calc((100% - var(--viewer-media-height, 100%)) / 2 + 56px)); }
 }

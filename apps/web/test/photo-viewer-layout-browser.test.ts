@@ -40,3 +40,10 @@ it.each(['chromium','webkit'] as const)('%s expands the same open photo into the
  await page.setViewportSize({width:393,height:852});await expect.poll(()=>img.evaluate(e=>e.getBoundingClientRect().width)).toBe(393);expect(await img.evaluate(e=>e===(window as any).originalPhoto)).toBe(true);
  }finally{await browser.close();}
 },30000);
+
+it.each(['chromium','webkit'] as const)('%s keeps landscape captions above video controls for wide and portrait media',async engine=>{
+ const js=(await build({stdin:{contents:`import React from 'react';import{createRoot}from'react-dom/client';import{flushSync}from'react-dom';import{PhotoViewer}from'./apps/web/src/PhotoViewer';const root=createRoot(document.getElementById('root'));window.show=(width,height)=>flushSync(()=>root.render(<PhotoViewer video dimensions={{width,height}} src="" alt="Video caption" onClose={()=>{}}><video className="gallery-legacy-video" controls/></PhotoViewer>));`,loader:'tsx',resolveDir:process.cwd()},bundle:true,write:false,format:'iife',define:{'process.env.NODE_ENV':'"production"'}})).outputFiles[0].text;
+ const css=await readFile('apps/web/src/styles.css','utf8')+await readFile('apps/web/src/retro.css','utf8');const browser=await(engine==='chromium'?chromium:webkit).launch();
+ try{const page=await browser.newPage({viewport:{width:852,height:393},hasTouch:true});await page.route('http://localhost:43218/**',r=>r.fulfill({contentType:'text/html',body:`<style>${css}</style><div id="root"></div><script>${js}</script>`}));await page.goto('http://localhost:43218');for(const [width,height] of [[600,900],[1600,900],[2400,900]]){await page.evaluate(([w,h])=>(window as any).show(w,h),[width,height]);await expect.poll(()=>page.evaluate(()=>{const stage=document.querySelector('.photo-viewer-stage')!.getBoundingClientRect(),caption=document.querySelector('.photo-viewer-caption-slot')!.getBoundingClientRect();return Math.abs(caption.bottom-(stage.bottom-56));})).toBeLessThan(1);}}
+ finally{await browser.close();}
+},30000);
