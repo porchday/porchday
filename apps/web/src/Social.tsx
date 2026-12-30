@@ -4,6 +4,7 @@ import {ReportDialog} from "./ReportDialog";
 export {ReportDialog} from "./ReportDialog";
 import {PostConversation} from "./PostConversation";
 import {GalleryConversation} from "./GalleryConversation";
+import {PostMixedMediaMosaic} from "./PostMixedMediaMosaic";
 import {PostPhotoMosaic} from "./PostPhotoMosaic";
 import {PhotoGallery,usePhotoGallery} from './PhotoGallery';
 import {CachedEncryptedPhoto} from "./CachedEncryptedPhoto";
@@ -1109,7 +1110,7 @@ export function PostCard({
             <PhotoGallery inherit sources={[{id:row.id,header:()=> <PostConversation postId={row.id} summary/>,discussion:mediaId=> <GalleryConversation postId={row.id} mediaId={mediaId} onlyPhoto/>,photos:async()=>content.media!.map(media=>({media}))}]}>
               {content.media.length>1&&content.media.every(media=>!isVideo(media.mime))
                 ? <PostPhotoMosaic media={content.media}/>
-                : <div className={`post-photos photos-${Math.min(content.media.length, 3)}`}>
+                : content.media.length>1 ? <PostMixedMediaMosaic media={content.media}/> : <div className={`post-photos photos-${Math.min(content.media.length, 3)}`}>
                     {content.media.map(media=><EncryptedPhoto key={media.id} media={media}/>)}
                   </div>}
             </PhotoGallery>

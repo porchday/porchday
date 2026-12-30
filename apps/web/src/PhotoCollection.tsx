@@ -1,3 +1,4 @@
+import {postAudienceLabel} from "./ActivityAuthor";
 import {GalleryConversation} from "./GalleryConversation";
 import {PhotoGallery} from "./PhotoGallery";
 import {canonicalJson} from "@porchday/crypto";
@@ -14,7 +15,7 @@ import type {AlbumRow} from "./Albums";
 import {openPhoto,type PhotoRow} from "./photo-record";
 export {openPhoto,type PhotoRow,type PhotoGrant} from "./photo-record";
 import {addPhotoToAlbum} from "./photo-album";
-export function PhotoCard({photo,onChanged,album,header}:{photo:PhotoRow;onChanged:()=>void;album?:AlbumRow;header?:React.ReactNode}){
+export function PhotoCard({photo,onChanged,album,header}:{photo:PhotoRow;onChanged:()=>void;album?:AlbumRow;header?:React.ReactNode|((label:string)=>React.ReactNode)}){
   const vault=useVault(),action=useAction(),resolveMentions=useMentionResolver();
   const photoIdentity=canonicalJson(JSON.parse(JSON.stringify(photo)))+vault.member.id+vault.keys.map(key=>key.getFingerprint()).sort().join(',');
   const [opened,setOpened]=useState<{identity:string;content:Content}|null>(null),[error,setError]=useState("");
@@ -51,7 +52,7 @@ export function PhotoCard({photo,onChanged,album,header}:{photo:PhotoRow;onChang
   const canManage=write&&(own||Boolean(album&&album.role==="admin"));
   const mediaLabel=content?.media?.[0]?.mime?.startsWith("video/")?"Video":"Photo";
   return <article data-feed-readable={content ? "true" : "false"} className={"panel independent-photo"+(header?" feed-photo-card":"")}>{(header||canManage)&&<header className="post-heading">
-      {header||<time dateTime={photo.photo_date}>{photo.photo_date}</time>}
+      {(typeof header==="function"?header([...new Set(photo.grants.map(grant=>grant.album_id?"Album members":postAudienceLabel(grant.audience)))].join(" · ")||"Shared privately"):header)||<time dateTime={photo.photo_date}>{photo.photo_date}</time>}
       {canManage&&<div className="post-menu" ref={menuRef} onBlur={event=>{if(!event.currentTarget.contains(event.relatedTarget))setMenu(false);}}>
         <button ref={optionsButton} type="button" className="icon-button" disabled={action.busy} aria-label={`${mediaLabel} options`} aria-expanded={menu} onClick={()=>setMenu(!menu)}><Icon name="more"/></button>
         {menu&&<div className="dropdown-menu">

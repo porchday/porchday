@@ -68,10 +68,11 @@ export function CachedEncryptedPhoto({media,thumbnail=false,photoProof}:{media:M
  },[identity,near]);
  useEffect(()=>{const image=imageRef.current;if(!currentTraceId()||!image||!url)return;return observeVisibleMilestone(image,()=>image.getAttribute('src')===url,()=>markOnce('first-visible-photo'));},[url]);
  return <div ref={attach} className={thumbnail?'calendar-thumbnail stable-photo':'stable-photo'}><figure>
-  <div className="stable-photo-frame" style={{aspectRatio:`${width} / ${height}`}}>
+  {!thumbnail&&media.alt&&<figcaption><PostText text={media.alt} tags={media.tags}/></figcaption>}
+  <div className="stable-photo-frame" style={{aspectRatio:`${width} / ${height}`,"--photo-ratio":width/height} as React.CSSProperties}>
    {url&&displayNear?<img ref={imageRef} src={url} width={width} height={height} alt={media.alt||'Shared photo (no description provided)'} decoding="async" role={thumbnail?undefined:'button'} tabIndex={thumbnail?undefined:0} aria-label={thumbnail?undefined:`Open photo: ${media.alt||'Shared photo'}`} onClick={thumbnail?undefined:openViewer} onKeyDown={thumbnail?undefined:e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();openViewer(e);}}}/>:<div className="photo-placeholder"><Icon name={error?'shield':'photo'} size={24}/><span>{error||(displayNear?'Opening encrypted media…':'Media loads as you scroll')}</span></div>}
   </div>
-  {!thumbnail&&media.alt&&<figcaption><PostText text={media.alt} tags={media.tags}/></figcaption>}{!thumbnail&&<Tags value={media.tags}/>}
+  {!thumbnail&&<Tags value={media.tags}/>}
   {!thumbnail&&viewer&&url&&<PhotoViewer src={url} alt={media.alt||''} onClose={()=>setViewer(false)}/>}
  </figure></div>;
 }
