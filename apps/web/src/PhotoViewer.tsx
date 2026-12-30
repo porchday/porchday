@@ -25,7 +25,7 @@ export function PhotoViewer({video=false,children,src,alt,onClose,onPrevious,onN
  },[alt,expanded]);
  useEffect(()=>{
   const container=content.current;if(!container||!natural)return;
-  const fit=()=>{const width=container.clientWidth,height=Math.max(0,container.clientHeight-(caption.current?.getBoundingClientRect().height||0));const factor=Math.min(width/natural.width,height/natural.height);const next={width:natural.width*factor,height:natural.height*factor};setFitted(old=>old&&Math.abs(old.width-next.width)<.5&&Math.abs(old.height-next.height)<.5?old:next);};
+  const fit=()=>{const slot=caption.current,captionHeight=slot&&getComputedStyle(slot).position!=="absolute"?slot.getBoundingClientRect().height:0;const width=container.clientWidth,height=Math.max(0,container.clientHeight-captionHeight);const factor=Math.min(width/natural.width,height/natural.height);const next={width:natural.width*factor,height:natural.height*factor};setFitted(old=>old&&Math.abs(old.width-next.width)<.5&&Math.abs(old.height-next.height)<.5?old:next);};
   const observer=new ResizeObserver(fit);observer.observe(container);if(caption.current)observer.observe(caption.current);fit();return()=>observer.disconnect();
  },[natural,alt]);
  const [scale,setScale]=useState(1),[pan,setPan]=useState({x:0,y:0});
