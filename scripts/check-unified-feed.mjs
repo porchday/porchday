@@ -13,7 +13,7 @@ const bundle=await build({stdin:{contents:`import React from 'react';import {cre
  const mocks={
  './vault':`const vault={member:{id:'self',status:'active'},open:async row=>row.envelope.payload};export const useVault=()=>vault;export const useOptionalVault=useVault;`,
  './PhotoCollection':`import React from 'react';export const PhotoNotificationDetail=({id})=><aside data-notification-photo={id}>Selected photo</aside>;export const openPhoto=async(v,p,g)=>g.envelope.payload;export const PhotoCard=({photo})=><article data-photo={photo.id}>Old photograph shared today <time>{photo.photo_date}</time></article>;`,
- './Social':`import React from 'react';export const EncryptedPhoto=({media})=><span role="img" aria-label={media.alt}/>;export const PostCard=({row})=><article data-post={row.id}>{row.envelope.payload.text}{row.envelope.payload.media?.map(m=><span key={m.id} role="img" aria-label={m.alt}/>)}</article>;`
+ './Social':`import React from 'react';export const Reactions=()=>null,Comments=()=>null;export const EncryptedPhoto=({media})=><span role="img" aria-label={media.alt}/>;export const PostCard=({row})=><article data-post={row.id}>{row.envelope.payload.text}{row.envelope.payload.media?.map(m=><span key={m.id} role="img" aria-label={m.alt}/>)}</article>;`
  };b.onResolve({filter:/^\.\/(vault|PhotoCollection|Social)$/},a=>({path:a.path,namespace:'fixture'}));b.onLoad({filter:/.*/,namespace:'fixture'},a=>({contents:mocks[a.path],loader:'tsx',resolveDir:process.cwd()}));
 }}]});
 const css=(await readFile('apps/web/src/styles.css','utf8'))+'\n'+(await readFile('apps/web/src/retro.css','utf8'));

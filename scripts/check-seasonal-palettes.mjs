@@ -70,6 +70,14 @@ const origin = `http://127.0.0.1:${server.address().port}`;
 const output=process.env.PORCHDAY_PALETTE_OUTPUT || '/tmp/porchday-palettes';
 await mkdir(output,{recursive:true});
 const results=[];
+// Full-document navigation must not tear down pending synthetic profile/media reads.
+// This is a palette test; retain pageerror assertions rather than ignoring aborted requests.
+async function visit(page,path){
+ await page.waitForLoadState('networkidle');
+ await page.goto(origin+path);
+ await page.waitForLoadState('networkidle');
+}
+
 try {
  for(const [engineName,engine] of Object.entries({chromium,webkit})) {
   const browser=await engine.launch();
@@ -80,10 +88,18 @@ try {
    // Photo content is synthetic; no production request or member data is used.
    jpeg=await page.evaluate(()=>{const c=document.createElement('canvas');c.width=c.height=48;return c.toDataURL('image/jpeg').split(',')[1];});
    for(const width of [1280,390]) for(const mode of ['light','dark']) for(const theme of ['Clean','Christmas','Hanukkah','Winter']) {
-    signedIn=true;await page.setViewportSize({width,height:900});await page.goto(origin+'/wall');
+    signedIn=true;await page.setViewportSize({width,height:900});await visit(page,'/settings/profile');
+    const display=page.getByRole('region',{name:'Display',exact:true});
+    await display.waitFor();
     await page.getByRole('button',{name:theme,exact:true}).click();
     await page.getByRole('button',{name:mode==='light'?'Light':'Dark',exact:true}).click();
-    await page.reload();await page.waitForSelector('.wall-profile');
+    await page.waitForLoadState('networkidle');await page.reload();await page.waitForLoadState('networkidle');await page.getByRole('region',{name:'Display',exact:true}).waitFor();
+    assert.equal(await display.getByRole('button',{name:theme,exact:true}).getAttribute('aria-pressed'),'true');
+    assert.equal(await display.getByRole('button',{name:mode==='light'?'Light':'Dark',exact:true}).getAttribute('aria-pressed'),'true');
+    const spacing=await display.evaluate(el=>{const colors=el.querySelector('.color-scheme-controls').getBoundingClientRect(),theme=el.querySelector('[aria-label="Theme"]').getBoundingClientRect();return {gap:theme.top-colors.bottom,overflow:el.scrollWidth>el.clientWidth};});
+    assert.ok(spacing.gap>=24,'appearance groups have vertical separation');assert.equal(spacing.overflow,false);
+    await visit(page,'/wall');await page.waitForSelector('.wall-profile');await page.waitForLoadState('networkidle');
+    assert.equal(await page.locator('.background-controls').count(),0,'appearance controls are settings-only');
     assert.equal(await page.locator('.profile-background-preview, .wallpaper-orange-checker, .theme-apricot, .interests-first, .profile-font-sans').count(),0);
     assert.equal(await page.getByRole('button',{name:/Use standard theme|View personal theme/}).count(),0);
     if(theme==='Clean')assert.equal(await page.evaluate(()=>getComputedStyle(document.documentElement).backgroundColor),mode==='dark'?'rgb(17, 24, 32)':'rgb(238, 241, 245)');
@@ -114,16 +130,25 @@ try {
     });
     const luminance=color=>color.match(/[\d.]+/g).slice(0,3).map(Number).map(x=>{x/=255;return x<=.04045?x/12.92:((x+.055)/1.055)**2.4}).reduce((v,x,i)=>v+x*[.2126,.7152,.0722][i],0);
     assert(luminance(media.background)<.08,'media canvas stays dark');assert((luminance(media.caption)+.05)/(luminance(media.background)+.05)>=4.5);
-    const peer=await context.newPage();await peer.goto(origin+'/wall');await peer.waitForSelector('.wall-profile');
+    const peer=await context.newPage();await visit(peer,'/wall');await peer.waitForSelector('.wall-profile');await peer.waitForLoadState('networkidle');
     assert.equal(await peer.locator('html').getAttribute('data-site-background'),theme.toLowerCase());
-    await page.getByRole('button',{name:theme==='Clean'?'Winter':'Clean',exact:true}).click();
+    await visit(page,'/settings/profile');
+    await page.getByRole('region',{name:'Display',exact:true}).waitFor();
+    const settings=await page.evaluate(inspect);
+    assert.equal(settings.overflow,false);
+    const appearanceChecks=settings.checks.filter(check=>['.background-controls','.color-scheme-controls'].includes(check.selector));
+    assert.ok(appearanceChecks.length>=2,'inspect appearance controls in Settings');
+    for(const check of appearanceChecks)assert.equal(check.orange,false,JSON.stringify({screen:'settings',theme,mode,width,...check}));
+    await page.getByRole('region',{name:'Display',exact:true}).getByRole('button',{name:theme==='Clean'?'Winter':'Clean',exact:true}).click();
     await peer.waitForFunction(t=>document.documentElement.dataset.siteBackground===t,theme==='Clean'?'winter':'clean');
     assert.notEqual(await peer.evaluate(()=>getComputedStyle(document.documentElement).getPropertyValue('--season-paper').trim()),'');
     await page.getByRole('button',{name:theme,exact:true}).click();
     await peer.waitForFunction(t=>document.documentElement.dataset.siteBackground===t,theme.toLowerCase());await peer.close();
+    await visit(page,'/wall');await page.waitForSelector('.wall-profile');await page.waitForLoadState('networkidle');
     await page.evaluate(()=>scrollTo(0,0));
     if(engineName==='chromium')await page.screenshot({path:`${output}/${theme}-${mode}-${width}-wall.png`,fullPage:true});
-    signedIn=false;await page.goto(origin+'/login');await page.waitForSelector('.auth-card');
+    signedIn=false;await visit(page,'/login');await page.waitForSelector('.auth-card');
+    assert.equal(await page.locator('.background-controls').count(),0,'public pages have no appearance picker');
     assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
     await page.locator('.skip-link').focus();
     const login=await page.evaluate(inspect);
@@ -134,7 +159,7 @@ try {
     results.push({engine:engineName,width,...report});
    }
    assert.equal(new Set(results.filter(r=>r.engine===engineName&&r.width===1280).map(r=>r.chrome)).size,8,'all eight theme/scheme palettes have distinct chrome');
-   signedIn=true;await page.goto(origin+'/settings/profile');
+   signedIn=true;await visit(page,'/settings/profile');
    await page.getByRole('heading',{name:'Profile photos',exact:true}).waitFor();
    assert.equal(await page.getByText(/Tiled wallpaper|Profile colors|Profile heading style|Profile sections|Wall background/, {exact:true}).count(),0);
    assert.equal(await page.getByRole('group',{name:'Theme',exact:true}).getByRole('button').count(),4);

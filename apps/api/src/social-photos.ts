@@ -46,6 +46,13 @@ export function registerPhotoRoutes(app:Hono<{Bindings:Env;Variables:Variables}>
     const media=id(c.req.param("id"));const [row]=await db`select id from app.media_assets where id=${media} and post_id is not null and state='attached'`;if(!row)fail("NOT_FOUND",404);
     const [date]=await db`select *,photo_date::text as photo_date from app.attachment_photo_dates where media_id=${media}`;const [photo]=await db`select id from app.photos where source_media_id=${media} and owner_id=${c.get("memberId")}`;return {date:date||null,photo_id:photo?.id||null};
   })));
+  // Both source media and any independently shared photo must be visible under RLS.
+  app.get("/media/:id/photo-conversation",async c=>c.json(await tx(c,async db=>{
+    const media=id(c.req.param("id"));const [source]=await db`select m.post_id,m.owner_id,p.audience,p.group_id,app.media_deadline(m.id) as expires_at from app.media_assets m join app.posts p on p.id=m.post_id where m.id=${media} and app.can_attachment_conversation(m.id)`;
+    if(!source)fail("NOT_FOUND",404);
+    const [photo]=await db`select *,photo_date::text as photo_date from app.photos where source_media_id=${media} and source_post_id=${source.post_id}`;
+    return {attachment:{id:media,owner_id:source.owner_id,expires_at:source.expires_at,attachment:{postId:source.post_id,audience:source.audience,groupId:source.group_id}},photo:photo?{...photo,grants:await grants(db,photo.id)}:null};
+  })));
   app.put("/media/:id/photo-date",async c=>{
     const media=id(c.req.param("id")),proof=await body(c,attachmentDateProof,40000);
     if(media!==proof.statement.mediaId)fail("ENVELOPE_CONTEXT");

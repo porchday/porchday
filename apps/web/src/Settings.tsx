@@ -37,6 +37,8 @@ import { EmailSettings, MfaSettings } from "./AccountSecurity";
 import { AssetPicker, useAssetUpload, type PendingAsset } from "./Media";
 import { DataTransfer } from "./DataTransfer";
 import { PerformanceTracing } from "./PerformanceTracing";
+import { ColorSchemeControls } from "./ColorSchemeControls";
+import { BackgroundControls } from "./BackgroundControls";
 import { TimeSettings } from "./TimeSettings";
 import { enableCurrentPush, disableAllPush, currentPushStatus, type CurrentPushStatus } from "./push";
 import { planSurfacePhotos } from "./surface-media";
@@ -76,7 +78,7 @@ export function Settings({
         ))}
       </nav>
       {tab === "profile" ? (
-        <><ProfileSettings /><TimeSettings /></>
+        <><ProfileSettings /><TimeSettings /><section className="panel display-settings" aria-labelledby="display-settings-heading"><h2 id="display-settings-heading">Display</h2><ColorSchemeControls /><BackgroundControls /></section></>
       ) : tab === "children" ? (
         <ChildrenSettings />
       ) : tab === "notifications" ? (
