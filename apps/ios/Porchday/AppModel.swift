@@ -92,7 +92,9 @@ import Combine
         if !password.isEmpty {
             let session = try await api.auth("get-session", method: "GET")
             let credential = try await PasswordAccess.authenticatedCredential(password, api: api)
+            clearLoginHandoff()
             loginHandoff = NativeLoginHandoff(email: session["user"]["email"].string ?? "", password: password, credential: credential, legacy: credential == password)
+            loginExpiry = Task { [weak self] in try? await Task.sleep(for: .seconds(600)); if !Task.isCancelled { self?.clearLoginHandoff() } }
         }
         try await bindLoginHandoff()
         guard let pending = loginHandoff, pending.valid, let credential = pending.credential else { throw PorchError.message("Sign out and sign in again, then try again.") }
