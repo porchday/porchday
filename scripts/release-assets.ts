@@ -1,3 +1,4 @@
+import {MAX_RELEASE_INPUT_BYTES} from './release-input-limits.ts';
 import {createHash,randomUUID} from 'node:crypto';
 import {constants,closeSync,fsyncSync,lstatSync,mkdirSync,openSync,readFileSync,realpathSync,renameSync,rmSync,writeFileSync} from 'node:fs';
 import {dirname,join,resolve,sep} from 'node:path';
@@ -52,7 +53,7 @@ export function assembleReleaseAssets(plan:AssetPlan,outputDirectory:string){
     continue;
    }
    totalBytes+=contents.length;
-   if(bytes.size>=20000||totalBytes>100*1024*1024)throw Error('ASSET_PACKAGE_TOO_LARGE');
+   if(bytes.size>=20000||totalBytes>MAX_RELEASE_INPUT_BYTES)throw Error('ASSET_PACKAGE_TOO_LARGE');
    bytes.set(name,contents);files[name]=expected;if(index>0)retainedPaths.add(name);
   }
  }

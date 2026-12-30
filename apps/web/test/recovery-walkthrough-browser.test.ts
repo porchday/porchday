@@ -116,6 +116,7 @@ it.each(['chromium','webkit'] as const)('%s keeps login and 2FA results next to 
    const path=new URL(route.request().url()).pathname;
    if(path==='/module.js')return route.fulfill({contentType:'text/javascript',body:source});
    if(path==='/style.css')return route.fulfill({path:process.cwd()+'/apps/web/src/retro.css',contentType:'text/css'});
+   if(path==='/api/auth/password-format')return route.fulfill({json:{salt:null}});
    if(path==='/api/auth/mfa-status')return route.fulfill({json:{enabled:true,required:false}});
    if(path==='/api/auth/two-factor/disable'&&++disableCalls>1)return route.fulfill({json:{ok:true}});
    if(path.startsWith('/api/'))return route.fulfill({status:400,json:{message:'Check your password and try again.'}});
@@ -184,6 +185,7 @@ it.each(['chromium','webkit'] as const)('%s requires verified new-account MFA an
    const path=new URL(route.request().url()).pathname;
    if(path==='/module.js')return route.fulfill({contentType:'text/javascript',body:source});
    if(path==='/style.css')return route.fulfill({path:process.cwd()+'/apps/web/src/retro.css',contentType:'text/css'});
+   if(path==='/api/auth/password-format')return route.fulfill({json:{salt:null}});
    if(path==='/api/auth/mfa-status')return route.fulfill(failStatus?{status:503,json:{error:{code:'UNAVAILABLE'}}}:{json:{enabled,required:true}});
    if(path==='/api/auth/two-factor/enable')return route.fulfill({json:{totpURI:'otpauth://totp/Porchday:synthetic?secret=JBSWY3DPEHPK3PXP&issuer=Porchday',backupCodes:['synthetic-backup-code']}});
    if(path==='/api/auth/two-factor/verify-totp'){
