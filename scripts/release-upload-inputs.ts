@@ -1,3 +1,4 @@
+import {MAX_RELEASE_INPUT_BYTES} from './release-input-limits.ts';
 import {createHash} from 'node:crypto';
 import {constants,closeSync,lstatSync,openSync,readFileSync,readdirSync,realpathSync} from 'node:fs';
 import {isAbsolute,join} from 'node:path';
@@ -22,7 +23,7 @@ function inventory(directory:string,files:Record<string,string>){
    const s=lstatSync(child);
    if(!s.isFile()||s.isSymbolicLink()||s.uid!==process.getuid?.()||(s.mode&0o077)!==0)throw Error('UPLOAD_INPUTS_PERMISSIONS');
    if(!expected.delete(name))throw Error('UPLOAD_INPUTS_UNEXPECTED_FILE');
-   total+=s.size;if(s.size>25*1024*1024||total>100*1024*1024)throw Error('UPLOAD_INPUTS_LIMIT');
+   total+=s.size;if(s.size>25*1024*1024||total>MAX_RELEASE_INPUT_BYTES)throw Error('UPLOAD_INPUTS_LIMIT');
    const fd=openSync(child,constants.O_RDONLY|constants.O_NOFOLLOW);
    try{const bytes=readFileSync(fd);if(bytes.length!==s.size||sha(bytes)!==files[name])throw Error('UPLOAD_INPUTS_CHANGED');}finally{closeSync(fd);}
   }
