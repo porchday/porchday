@@ -25,9 +25,11 @@ async function render(page:Page){
  await page.locator('input[type="password"]').waitFor({state:'visible',timeout:5000});
  return await page.locator('input[type="email"]').isVisible();
 }
+export type DocumentObservation={at:string;attempt:number;status:number;sha256:string;expectedSha256:string;baselineSha256:string;matchesCandidate:boolean;matchesBaseline:boolean;cacheStatus:string|null};
 type Options={origin:string;baseline:PublicAssetManifest;candidate:PublicAssetManifest;signal?:AbortSignal;lifetimeMs?:number;
  /** Test ports; production uses fresh Chromium and normal fetch. */
- launch?:()=>Promise<Browser>;fetch?:typeof fetch};
+ launch?:()=>Promise<Browser>;fetch?:typeof fetch;sleep?:(ms:number)=>Promise<void>;
+ onDocumentObservation?:(value:DocumentObservation)=>void};
 /** Read-only two-phase observer. Prepare before activation; finish only after the
  * durable controller has reconciled the expected candidate. No deployment,
  * login, form submission, persistent profile or provider mutation occurs here.
@@ -76,13 +78,34 @@ export async function beginHostedAssetTransition(input:Options){
     // Paths came from the fixed asset regex and are encoded as JS string literals.
     let loadedModules=0;for(const path of lazy){assertOpen();if(await page.evaluate<boolean>(`import(${JSON.stringify(path)}).then(()=>true,()=>false)`))loadedModules++;}
     const oldDocumentRetained=await page.getByLabel('Email address',{exact:true}).inputValue()==='retained-tab@example.test'&&await page.locator('input[type="password"]').isVisible();
-    const fresh=await browser.newContext({serviceWorkers:'block'});await fresh.route('**/*',restrict);const newPage=await fresh.newPage(),newErrors=errors(newPage);
-    const next=await newPage.goto(origin+'/login',{waitUntil:'load',timeout:15000});
-    const newDocumentMatches=next?.status()===200&&hostedDocumentMatches(await next.body(),candidate.files['index.html']);
-    let newTabRendered=false;try{newTabRendered=await render(newPage);}catch{/* Preserve failed rendering in the receipt. */}
+    // A version can be active while edge locations still serve the reviewed
+    // baseline shell. Retry only those exact baseline bytes, never an unknown
+    // document or a broken page. Require a stable sequence, not one lucky read.
+    const documentObservations:DocumentObservation[]=[],newErrors={pageErrors:0,moduleMimeErrors:0};
+    let newDocumentMatches=false,newTabRendered=false,consecutive=0;
+    const deadline=performance.now()+60000;
+    for(let attempt=1;attempt<=30&&performance.now()<deadline;attempt++){
+     assertOpen();const fresh=await browser.newContext({serviceWorkers:'block'});
+     try{
+      await fresh.route('**/*',restrict);const newPage=await fresh.newPage(),observedErrors=errors(newPage);
+      const next=await newPage.goto(origin+'/login',{waitUntil:'load',timeout:Math.max(1,Math.min(15000,deadline-performance.now()))});
+      const bytes=next?await next.body():Buffer.alloc(0),status=next?.status()??0;
+      const matchesCandidate=status===200&&hostedDocumentMatches(bytes,candidate.files['index.html']);
+      const matchesBaseline=status===200&&hostedDocumentMatches(bytes,baseline.files['index.html']);
+      const cache=next?.headers()['cf-cache-status']??'';
+      const observation:DocumentObservation={at:new Date().toISOString(),attempt,status,sha256:sha(bytes),expectedSha256:candidate.files['index.html'],baselineSha256:baseline.files['index.html'],matchesCandidate,matchesBaseline,cacheStatus:['HIT','MISS','BYPASS','DYNAMIC','REVALIDATED','EXPIRED','STALE','UPDATING'].includes(cache)?cache:null};
+      documentObservations.push(observation);options.onDocumentObservation?.(structuredClone(observation));
+      let rendered=false;try{rendered=await render(newPage);}catch{/* Failed pages cannot become convergence evidence. */}
+      newTabRendered=rendered;newErrors.pageErrors+=observedErrors.pageErrors;newErrors.moduleMimeErrors+=observedErrors.moduleMimeErrors;
+      if(!rendered||newErrors.pageErrors||newErrors.moduleMimeErrors||!matchesCandidate&&!matchesBaseline)break;
+      consecutive=matchesCandidate?consecutive+1:0;
+      if(consecutive===5){newDocumentMatches=true;newTabRendered=true;break;}
+     }finally{await fresh.close();}
+     if(attempt<30){assertOpen();await(options.sleep??(ms=>new Promise(resolve=>setTimeout(resolve,ms))))(2000);}
+    }
     const assets=await Promise.all(responses);assertOpen();
     const passed=oldDocumentRetained&&newDocumentMatches&&newTabRendered&&loadedModules===lazy.length&&assets.length===lazy.length&&new Set(assets.map(a=>a.path)).size===lazy.length&&assets.every(a=>a.status===200&&a.matchesBaseline&&['text/javascript','application/javascript'].includes(a.contentType))&&[oldErrors,newErrors].every(e=>e.pageErrors===0&&e.moduleMimeErrors===0);
-    return{...baselineReceipt,at:new Date().toISOString(),passed,oldDocumentRetained,newDocumentMatches,newTabRendered,loadedModules,assets,oldErrors:{...oldErrors},newErrors:{...newErrors},scope:'Unauthenticated cold lazy entrypoints in an existing tab and fresh login rendering; no signed-in, full module graph, installed service-worker or native-client proof.'};
+    return{...baselineReceipt,at:new Date().toISOString(),passed,oldDocumentRetained,newDocumentMatches,newTabRendered,documentObservations,loadedModules,assets,oldErrors:{...oldErrors},newErrors:{...newErrors},scope:'Unauthenticated cold lazy entrypoints in an existing tab and fresh login rendering; no signed-in, full module graph, installed service-worker or native-client proof.'};
    }finally{await close();}
   }};
  }catch(error){await close();throw error;}

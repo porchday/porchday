@@ -47,7 +47,7 @@ async function executeObservedActivation(path:string,env:NodeJS.ProcessEnv,
  let browserStarted=false,report:Awaited<ReturnType<Awaited<ReturnType<typeof beginHostedAssetTransition>>['finish']>>|undefined;
  let phase:'before-command'|'command-started'|'command-returned'='before-command';
  try{
-  browser=await beginHostedAssetTransition({origin:target.environment==='staging'?'https://staging.porchday.com':'https://porchday.org',baseline:review.assets.baseline,candidate:review.assets.candidate,signal});
+  let documentIndex=0;browser=await beginHostedAssetTransition({onDocumentObservation:value=>retain('document-'+String(documentIndex++).padStart(3,'0'),value),origin:target.environment==='staging'?'https://staging.porchday.com':'https://porchday.org',baseline:review.assets.baseline,candidate:review.assets.candidate,signal});
   retain('baseline',browser.baselineReceipt);signal.throwIfAborted();
   retain('command-intent',{automaticRetry:false});phase='command-started';
   const command=await executeActivationWithContinuity(manifest,env,{...observation,assertScope:()=>{if(!browserStarted)browser!.assertOpen();observation.assertScope();}},signal,async candidateSignal=>{

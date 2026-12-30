@@ -10,16 +10,16 @@ import {recoverDeployment,type DeploymentPlan,type DeploymentObservation,type Re
 const sha=(text:string)=>createHash('sha256').update(text).digest('hex');
 const origin='https://staging.porchday.com';
 const form=`document.body.innerHTML='<label for="email">Email address</label><input id="email" type="email"><input type="password">';`;
-function fixture(fault:'none'|'exception'|'mime'|'old-bytes'|'shell'|'requests'|'named-export'='none',quote='"'){
+function fixture(fault:'none'|'exception'|'mime'|'old-bytes'|'shell'|'requests'|'named-export'|'converging'|'unknown-shell'='none',quote='"'){
  const oldHtml='<html><body><script type="module" src="/assets/index-old.js"></script></body></html>',newHtml=oldHtml.replace('index-old','index-new');
  const oldEntry=form+'\nexport const lazy=()=>import('+quote+'./Lazy-old.js'+quote+');',lazy=fault==='named-export'?'export const loaded=true;':'export default function Lazy(){}';
  const newEntry=form+(fault==='exception'?'\nthrow Error("private synthetic exception");':fault==='mime'?'\nawait import("./missing.js").catch(()=>{});':fault==='requests'?'\nawait Promise.all([fetch("https://elsewhere.invalid/test").catch(()=>{}),fetch("/api/should-not-write",{method:"POST",body:"synthetic"}).catch(()=>{})]);':'');
  const files={'index.html':sha(oldHtml),'assets/index-old.js':sha(oldEntry),'assets/Lazy-old.js':sha(lazy)};
  const baseline={source:'a'.repeat(40),files},candidate={source:'b'.repeat(40),files:{...files,'index.html':sha(newHtml),'assets/index-new.js':sha(newEntry)}};
- let after=false,closed=0,allowed=0,blocked=0;
+ let after=false,closed=0,allowed=0,blocked=0,documents=0;
  const response=(url:string)=>{
   const path=new URL(url).pathname;
-  if(path==='/login')return {body:after?(fault==='shell'?oldHtml:newHtml):oldHtml,contentType:'text/html'};
+  if(path==='/login'){if(after)documents++;return {body:after?(fault==='shell'||fault==='converging'&&[1,3].includes(documents)?oldHtml:fault==='unknown-shell'?newHtml+'<!-- unexpected -->':newHtml):oldHtml,contentType:'text/html'};}
   if(path==='/assets/index-old.js')return {body:oldEntry,contentType:'text/javascript'};
   if(path==='/assets/index-new.js')return {body:newEntry,contentType:'text/javascript'};
   if(path==='/assets/Lazy-old.js')return {body:after&&fault==='old-bytes'?lazy+'/* changed */':lazy,contentType:'text/javascript'};
@@ -39,7 +39,7 @@ function fixture(fault:'none'|'exception'|'mime'|'old-bytes'|'shell'|'requests'|
   };return browser as Browser;
  };
  const fetcher:typeof fetch=async(input,init)=>{expect(init?.redirect).toBe('error');const r=response(String(input));return new Response(r.body,{headers:{'content-type':r.contentType}});};
- return{baseline,candidate,launch,fetch:fetcher,switch:()=>{after=true;},counts:()=>({closed,allowed,blocked})};
+ return{baseline,candidate,launch,sleep:async()=>{},fetch:fetcher,switch:()=>{after=true;},counts:()=>({closed,allowed,blocked})};
 }
 describe('hosted release evidence boundaries',()=>{
  it('permits only exact document bytes or the single observed closing-body beacon',()=>{
@@ -75,9 +75,22 @@ describe.skipIf(process.env.RELEASE_ASSET_BROWSER_TESTS!=='1')('hosted observer 
   if(fault==='exception')expect(report.newErrors.pageErrors).toBeGreaterThan(0);
   if(fault==='mime')expect(report.newErrors.moduleMimeErrors).toBeGreaterThan(0);
   if(fault==='old-bytes')expect(report.assets[0].matchesBaseline).toBe(false);
-  if(fault==='shell')expect(report.newDocumentMatches).toBe(false);
+  if(fault==='shell'){expect(report.newDocumentMatches).toBe(false);expect(report.documentObservations).toHaveLength(30);}
   expect(JSON.stringify(report)).not.toContain('private synthetic exception');
   await expect(observer.finish()).rejects.toThrow('FINISH_ALREADY_STARTED');await observer.close();expect(f.counts().closed).toBe(1);
+ });
+ it('waits for five consecutive candidate documents and retains baseline regressions',async()=>{
+  const f=fixture('converging'),retained:unknown[]=[],observer=await beginHostedAssetTransition({origin,...f,onDocumentObservation:value=>retained.push(value)});
+  f.switch();const report=await observer.finish();expect(report.passed).toBe(true);expect(report.documentObservations).toHaveLength(8);
+  expect(report.documentObservations.map(x=>x.matchesCandidate)).toEqual([false,true,false,true,true,true,true,true]);expect(retained).toEqual(report.documentObservations);
+  expect(report.documentObservations.every(x=>x.expectedSha256===f.candidate.files['index.html'])).toBe(true);
+ });
+ it('honors cancellation during convergence and retains the observed document',async()=>{
+  const f=fixture('converging'),controller=new AbortController(),retained:unknown[]=[],observer=await beginHostedAssetTransition({origin,...f,signal:controller.signal,onDocumentObservation:value=>{retained.push(value);controller.abort();}});
+  f.switch();await expect(observer.finish()).rejects.toThrow();expect(retained).toHaveLength(1);await observer.close();expect(f.counts().closed).toBe(1);
+ });
+ it('rejects an unknown document immediately instead of retrying it away',async()=>{
+  const f=fixture('unknown-shell'),observer=await beginHostedAssetTransition({origin,...f});f.switch();const report=await observer.finish();expect(report.passed).toBe(false);expect(report.documentObservations).toHaveLength(1);expect(report.documentObservations[0].matchesBaseline).toBe(false);
  });
  it('accepts successfully evaluated lazy modules with only named exports',async()=>{const f=fixture('named-export'),observer=await beginHostedAssetTransition({origin,...f});try{f.switch();const report=await observer.finish();expect(report.passed).toBe(true);expect(report.loadedModules).toBe(report.lazyModules.length);}finally{await observer.close();}});
  it('closes on cancellation and does not pretend the candidate was observed',async()=>{
@@ -86,7 +99,7 @@ describe.skipIf(process.env.RELEASE_ASSET_BROWSER_TESTS!=='1')('hosted observer 
  });
  it('blocks off-origin GET and same-origin POST requests in the fresh client',async()=>{
   const f=fixture('requests'),observer=await beginHostedAssetTransition({origin,...f});f.switch();
-  expect((await observer.finish()).passed).toBe(true);expect(f.counts().blocked).toBe(2);expect(f.counts().closed).toBe(1);
+  expect((await observer.finish()).passed).toBe(true);expect(f.counts().blocked).toBe(10);expect(f.counts().closed).toBe(1);
  });
  it('closes an abandoned observer at its configured lifetime',async()=>{
   const f=fixture(),observer=await beginHostedAssetTransition({origin,...f,lifetimeMs:1000});
