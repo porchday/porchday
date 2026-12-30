@@ -280,11 +280,12 @@
         "docs/native-parity.md#readiness-issue-evidence",
         "docs/native-parity.md#monitor-scheduling-diagnostics--december-23",
         "docs/native-parity.md#recovered-incident-notice-coalescing--december-25",
-        "docs/native-parity.md#password-backed-signup-candidate--december-29"
+        "docs/native-parity.md#password-backed-signup-candidate--december-29",
+        "apps/ios/PorchdayTests/PasswordAccessTests.swift"
       ],
       "implementation": {
-        "ios": "pending",
-        "macos": "pending"
+        "ios": "implemented",
+        "macos": "implemented"
       },
       "followUpIssues": [
         "https://github.com/porchday/porchday/issues/49",
@@ -315,11 +316,12 @@
         "docs/native-parity.md#readiness-issue-evidence",
         "docs/native-parity.md#monitor-scheduling-diagnostics--december-23",
         "docs/native-parity.md#recovered-incident-notice-coalescing--december-25",
-        "docs/native-parity.md#password-backed-signup-candidate--december-29"
+        "docs/native-parity.md#password-backed-signup-candidate--december-29",
+        "apps/ios/PorchdayTests/PasswordAccessTests.swift"
       ],
       "implementation": {
-        "ios": "pending",
-        "macos": "pending"
+        "ios": "implemented",
+        "macos": "implemented"
       },
       "followUpIssues": [
         "https://github.com/porchday/porchday/issues/49",

@@ -86,7 +86,11 @@ actor API {
         guard data.count==expectedSize else { throw VideoV2Error.integrity };return data
     }
     func social(_ path: String, method: String = "GET", body: JSON? = nil) async throws -> JSON { try await request("/api/v1" + path, method: method, body: body) }
-    func auth(_ path: String, body: JSON? = nil, method: String = "POST") async throws -> JSON { try await request("/api/auth/" + path, method: method, body: body) }
+    func auth(_ path: String, body: JSON? = nil, method: String = "POST") async throws -> JSON {
+        let prepared: JSON?
+        if let body { prepared = try await PasswordAccess.body(path, body, api: self) } else { prepared = nil }
+        return try await request("/api/auth/" + path, method: method, body: prepared)
+    }
     func clearSession() async { sessionGeneration += 1; cookies = [:]; SecureStore.delete("session"); await reads.invalidate() }
 }
 

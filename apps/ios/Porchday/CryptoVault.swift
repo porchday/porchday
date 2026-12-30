@@ -80,6 +80,59 @@ import Porchcrypto
         if access.restoresKeysLocally { return available.first(where: { !$0.revoked }) ?? available.first(where: { $0.id == preferredID }) ?? available.first }
         return available.first(where: { $0.id == preferredID })
     }
+    func setupOrUnlockPassword(member: Member, password: String, isCurrent: () -> Bool = { true }) async throws {
+        if !devices.isEmpty {
+            let backup = try await social("/keys/backup")["envelope"]
+            guard isCurrent() else { throw CancellationError() }
+            guard backup["password_backup"] != .null else { return } // Existing recovery-secret accounts retain their flow.
+            let secret = try PasswordAccess.unlock(backup["password_backup"], password: password, memberID: member.id, fingerprint: backup["recovery"]["fingerprint"].string ?? "")
+            try await unlock(member: member, secret: secret)
+            return
+        }
+        try member.access.requireSocialWrite()
+        let secret = try Self.randomSecret(), id = UUID().uuidString.lowercased()
+        let keys = try generate(member: member.id, id: id, secret: secret), recoveryKeys = try generate(member: member.id, id: "recovery", secret: secret)
+        let entry = backupEntry(keys, id: id), recovery = backupEntry(recoveryKeys)
+        let capsule = try PasswordAccess.protect(secret, password: password, memberID: member.id, fingerprint: recovery["fingerprint"].string ?? "")
+        let backup: JSON = .object(["v": .number(1), "devices": .array([entry]), "recovery": recovery, "password_backup": capsule])
+        let checked = try PasswordAccess.unlock(capsule, password: password, memberID: member.id, fingerprint: recovery["fingerprint"].string ?? "")
+        try verifyRecoveryBackup(backup, memberID: member.id, secret: checked)
+        guard isCurrent() else { throw CancellationError() }
+        let raw: JSON = .object(["id": .string(id), "member_id": .string(member.id), "expected_member_id": .string(member.id), "public_key": entry["public_key"], "fingerprint": entry["fingerprint"], "name": .string("Apple device"), "authorization": .object(["type": .string("initial")]), "recovery_setup_version": .number(2), "recovery_public_key": recovery["public_key"], "backup": backup])
+        _ = try await social("/devices", method: "POST", body: raw)
+        let saved = try await social("/keys/backup")["envelope"]
+        guard isCurrent(), saved["recovery"]["fingerprint"] == recovery["fingerprint"] else { throw CancellationError() }
+        let savedSecret = try PasswordAccess.unlock(saved["password_backup"], password: password, memberID: member.id, fingerprint: recovery["fingerprint"].string ?? "")
+        try verifyRecoveryBackup(saved, memberID: member.id, secret: savedSecret)
+        let active = try Device(raw), session = try recover(entry, secret: secret)
+        do { try persist(member: member, active: active, keys: [active.fingerprint: session]) } catch { session.close(); throw error }
+        sessions[active.fingerprint] = session; device = active; devices = [active]; access = member.access
+    }
+    func passwordRecoverySecret(member: Member, password: String) async throws -> String {
+        let backup = try await social("/keys/backup")["envelope"]
+        let secret = try PasswordAccess.unlock(backup["password_backup"], password: password, memberID: member.id, fingerprint: backup["recovery"]["fingerprint"].string ?? "")
+        try verifyRecoveryBackup(backup, memberID: member.id, secret: secret)
+        return secret
+    }
+    func passwordBackupChange(member: Member, current: String, next: String) async throws -> JSON? {
+        let backup = try await social("/keys/backup")["envelope"]
+        guard backup["password_backup"] != .null else { return nil }
+        let fingerprint = backup["recovery"]["fingerprint"].string ?? ""
+        let secret = try PasswordAccess.unlock(backup["password_backup"], password: current, memberID: member.id, fingerprint: fingerprint)
+        try verifyRecoveryBackup(backup, memberID: member.id, secret: secret)
+        let nextBackup = try PasswordAccess.protect(secret, password: next, memberID: member.id, fingerprint: fingerprint)
+        guard try PasswordAccess.unlock(nextBackup, password: next, memberID: member.id, fingerprint: fingerprint) == secret else { throw PorchError.message("Could not verify the updated backup.") }
+        return .object(["previous": backup["password_backup"], "next": nextBackup])
+    }
+    func recoverPasswordReset(member: Member, recoverySecret: String, newPassword: String) async throws {
+        let backup = try await social("/keys/backup")["envelope"]
+        try verifyRecoveryBackup(backup, memberID: member.id, secret: recoverySecret)
+        let next = try PasswordAccess.protect(recoverySecret, password: newPassword, memberID: member.id, fingerprint: backup["recovery"]["fingerprint"].string ?? "")
+        let statement: JSON = .object(["v": .number(1), "purpose": .string("porchday-password-backup-update"), "memberId": .string(member.id), "previous": backup["password_backup"], "next": next, "expiresAt": .string(PorchDate.string(Date().addingTimeInterval(240)))])
+        let authority = try recover(backup["recovery"], secret: recoverySecret); defer { authority.close() }
+        var error: NSError?; let proof = authority.sign(try statement.serialized(), error: &error); if let error { throw error }
+        _ = try await social("/keys/backup", method: "PATCH", body: try .parse(proof))
+    }
     func prepareInitial(member: Member) throws {
         try member.access.requireSocialWrite()
         let secret = try Self.randomSecret(), id = UUID().uuidString.lowercased()
