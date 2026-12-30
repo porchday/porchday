@@ -2699,11 +2699,11 @@ figure.video-figure { margin: 0; min-width: 0; width: 100%; }
 
 /* Keep compact media unobstructed while retaining mouse and keyboard controls. */
 .photo-viewer button:focus-visible { outline: 1.5px solid #ffffffb3; outline-offset: 2px; box-shadow: none; }
-@media (max-width: 640px) {
+@media (max-width: 640px), (max-height: 480px) {
   .photo-viewer-navigation button { opacity: 0; pointer-events: none; }
   .photo-viewer-navigation:focus-within button { opacity: 1; pointer-events: auto; }
 }
-@media (max-width: 640px) and (hover: hover) and (pointer: fine) {
+@media (max-width: 640px) and (hover: hover) and (pointer: fine), (max-height: 480px) and (hover: hover) and (pointer: fine) {
   .photo-viewer-content:hover ~ .photo-viewer-navigation button,
   .photo-viewer-navigation:hover button { opacity: 1; pointer-events: auto; }
 }
