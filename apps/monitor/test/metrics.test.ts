@@ -49,7 +49,7 @@ describe('Bounded private aggregate metrics consumer',()=>{
   expect(parseAggregates({data:[row('/health',{latest_timestamp:'2026-10-25 12:00:00',provider_debug:'private-response'})]},now)[0].latest).toBe(now);
  });
  it('times out queries and heartbeats even if transport ignores abort, with no fallback credentials',async()=>{
-  vi.useFakeTimers();vi.setSystemTime(now);const fetcher=vi.fn(()=>new Promise<Response>(()=>{}));
+  vi.useFakeTimers();vi.setSystemTime(now);const fetcher=vi.fn((_url:RequestInfo|URL,_init?:RequestInit)=>new Promise<Response>(()=>{}));
   const pending=readMetrics(env,now,fetcher);await vi.advanceTimersByTimeAsync(6001);expect(await pending).toBeNull();expect(fetcher.mock.calls[0][1]?.signal?.aborted).toBe(true);
   const alive=heartbeat('staging',fetcher);await vi.advanceTimersByTimeAsync(6001);expect(await alive).toBe(false);expect(fetcher.mock.calls[1][1]?.signal?.aborted).toBe(true);
  });
@@ -127,4 +127,37 @@ it('causal pipeline detects missing ingestion and sustained export loss',async()
  expect(await readCausalHealth(env,now,query([]) as typeof fetch)).toBe(false);
  expect(await readCausalHealth(env,now,query([{code:'export_ok',events:100,latest:stamp}]) as typeof fetch)).toBe(true);
  expect(await readCausalHealth(env,now,query([{code:'export_ok',events:100,latest:stamp},{code:'export_failed',events:10,latest:stamp}]) as typeof fetch)).toBe(false);
+});
+
+it('reproduces a telemetry incident from sampled export absence while application heartbeats stay fresh',async()=>{
+ // Fault model, not a claim about the provider's exact historical sample:
+ // successful persistence continues each minute, but the export-health query
+ // returns no retained rows. The current consumer has no unsampled witness.
+ vi.useFakeTimers();vi.setSystemTime(now);
+ const persistedAt:number[]=[];
+ const fetcher=vi.fn(async(url:RequestInfo|URL,init?:RequestInit)=>{
+  if(String(url).endsWith('/health'))return beat();
+  if(String(init?.body).includes("blob1='porchday_causal_v1'"))return response([]);
+  return response([row('/health')]);
+ });
+ let state=initialMetrics();
+ for(let minute=0;minute<=20;minute++){
+  vi.setSystemTime(now+minute*60000);persistedAt.push(Date.now());
+  state=await checkMetrics(state,{...env,CAUSAL_METRICS_ENABLED:'true'},Date.now(),minute,fetcher);
+ }
+ expect(persistedAt).toHaveLength(21);expect(persistedAt.at(-1)).toBe(Date.now());
+ expect(state.heartbeatLastAt).toBe(Date.now());expect(state.readiness).toBe('ready');
+ expect(state.telemetry.status).toBe('degraded');expect(state.telemetry.pending?.kind).toBe('outage');
+ expect(state.errors.pending).toBeNull();expect(state.latency.pending).toBeNull();
+ // Keep this characterization until a separately verified persistence signal
+ // distinguishes missing samples from an actual stopped exporter.
+});
+it('weighted export counts cannot make a stale sampled maximum a fresh persistence witness',async()=>{
+ const {readCausalHealth}=await import('../src/metrics');
+ const causalEnv={...env,CAUSAL_METRICS_ENABLED:'true'};
+ const stale=new Date(now-5*60000-1).toISOString();
+ for(const events of [1,40,100000]){
+  expect(await readCausalHealth(causalEnv,now,async()=>response([{code:'export_ok',events,latest:stale}]))).toBe(false);
+ }
+ expect(await readCausalHealth(causalEnv,now,async()=>response([{code:'export_ok',events:40,latest:new Date(now-1000).toISOString()}]))).toBe(true);
 });
