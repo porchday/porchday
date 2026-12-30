@@ -365,6 +365,7 @@ reports.post("/complete", async (c) => {
           'UPDATE public.auth_account SET password=$1,"updatedAt"=now() WHERE "userId"=$2 AND "providerId"=\'credential\'',
           [password, current.member_id],
         );
+        await db.query('DELETE FROM public.auth_signin_passkeys WHERE "userId"=$1',[current.member_id]);
         await db.query('DELETE FROM public.auth_two_factor WHERE "userId"=$1', [
           current.member_id,
         ]);

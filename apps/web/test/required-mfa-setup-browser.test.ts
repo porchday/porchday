@@ -8,9 +8,11 @@ it.each(['chromium','webkit'] as const)('%s checks real enrollment endpoints bef
  createRoot(document.getElementById('root')).render(<RequiredMfaSetup onComplete={async()=>{document.body.dataset.completed='true'}} onSignOut={async()=>{document.body.dataset.signedOut='true'}}/>);
  `,resolveDir:process.cwd(),loader:'tsx'},bundle:true,format:'esm',write:false,define:{'process.env.NODE_ENV':'"production"'}})).outputFiles[0].text;
  const browser=await(engine==='chromium'?chromium:webkit).launch();try{
- const page=await browser.newPage();let enabled=false,failStatus=false;const requests:any[]=[];
+ const page=await browser.newPage();await page.addInitScript(()=>{Object.defineProperty(window,'PublicKeyCredential',{value:undefined});});let enabled=false,failStatus=false;const requests:any[]=[];
  await page.route(origin+'/**',route=>{const path=new URL(route.request().url()).pathname;
  if(path==='/module.js')return route.fulfill({contentType:'text/javascript',body:js});
+ if(path==='/api/auth/password-format')return route.fulfill({json:{salt:null}});
+ if(path==='/api/auth/get-session')return route.fulfill({json:{user:{id:'synthetic-member',email:'synthetic@example.test'}}});
  if(path==='/api/auth/mfa-status')return route.fulfill(failStatus?{status:503,json:{message:'Unavailable'}}:{json:{enabled,required:true}});
  if(path==='/api/auth/two-factor/enable'){requests.push(route.request().postDataJSON());return route.fulfill({json:{totpURI:'otpauth://totp/Porchday:test?secret=JBSWY3DPEHPK3PXP&issuer=Porchday',backupCodes:['synthetic']}})}
  if(path==='/api/auth/two-factor/verify-totp'){requests.push(route.request().postDataJSON());return route.fulfill({json:{ok:true}})}

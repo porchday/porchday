@@ -83,13 +83,13 @@ export function RecoveryManager({actor,setup=false,onChanged}:{actor:RecoveryAct
   </>}
  </div>;
 }
-export function RecoveryGate({actor,children}:{actor:RecoveryActor;children:React.ReactNode}){
- const [state,setState]=useState<RecoveryState|null>(null),[error,setError]=useState(''),[dismissed,setDismissed]=useState(false);
+export function RecoveryGate({actor,children,passwordBacked=false}:{actor:RecoveryActor;children:React.ReactNode;passwordBacked?:boolean}){
+ const [state,setState]=useState<RecoveryState|null>(null),[error,setError]=useState(''),[dismissed,setDismissed]=useState(()=>localStorage.getItem('porchday-recovery-reminder:'+actor.member.id)==='later');
  async function refresh(){try{setState(await recoveryState());setError('');}catch{setError('Recovery setup could not be checked. Try again when connected.');}}
  useEffect(()=>{void refresh();const timer=setInterval(()=>{if(!document.hidden&&navigator.onLine)void refresh();},30000);return()=>clearInterval(timer);},[actor.member.id]);
  const required=state?.enabled===false?false:state?.required??(actor.member as typeof actor.member&{recovery_setup_required?:boolean}).recovery_setup_required??false;
  if(required)return <main id="main-content" className="form-stack"><h1>Keep your photos and posts safe</h1><Alert>{error}</Alert>{error&&<Button onClick={refresh}>Try again</Button>}<RecoveryManager actor={actor} setup onChanged={()=>{void refresh();}}/></main>;
- const prompt=state?.enabled&&!dismissed&&!state.check?.prompt_dismissed_at&&state.methods.filter(m=>!m.disabled_at).length===0;
+ const prompt=(passwordBacked||state?.enabled)&&!dismissed&&!state?.check?.prompt_dismissed_at&&(!state||state.methods.filter(m=>!m.disabled_at).length===0);
  const needsResponse=state?.enabled&&(state.invitations.some(m=>state.contacts.some(c=>c.method_id===m.id&&c.member_id===actor.member.id&&!c.accepted_at&&!c.declined_at))||state.requests.some(r=>r.kind==='contacts'&&r.owner_id!==actor.member.id&&!state.responses.some(v=>v.request_id===r.id&&v.member_id===actor.member.id)));
- return <>{needsResponse&&<aside className="panel"><p>A recovery invitation or request needs your review.</p><Button variant="outline" onClick={()=>navigate('/settings/security')}>Review recovery request</Button></aside>}{prompt&&<aside className="panel"><p>Add a recovery passkey or another trusted device so losing your saved secret doesn’t lock you out.</p><Button variant="outline" onClick={()=>navigate('/settings/security')}>Review recovery options</Button><Button variant="quiet" onClick={()=>{setDismissed(true);void recoveryAction(actor,'dismiss',actor.member.id).catch(()=>{});}}>Not now</Button></aside>}{children}</>;
+ return <>{needsResponse&&<aside className="panel"><p>A recovery invitation or request needs your review.</p><Button variant="outline" onClick={()=>navigate('/settings/security')}>Review recovery request</Button></aside>}{prompt&&<aside className="panel"><p>{passwordBacked?'Save a recovery secret in Settings. If you forget your password and lose access to this browser, your old photos and posts may be unrecoverable.':'Add a recovery passkey or another trusted device so losing your saved secret doesn’t lock you out.'}</p><Button variant="outline" onClick={()=>navigate('/settings/security')}>Review recovery options</Button><Button variant="quiet" onClick={()=>{setDismissed(true);localStorage.setItem('porchday-recovery-reminder:'+actor.member.id,'later');void recoveryAction(actor,'dismiss',actor.member.id).catch(()=>{});}}>Not now</Button></aside>}{children}</>;
 }

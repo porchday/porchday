@@ -1,3 +1,4 @@
+import type {PasswordBackup} from './password-backup.ts';
 /** Recovery envelopes use standard primitives; no plaintext recovery material leaves the caller. */
 import * as pgp from 'openpgp';
 import {split, combine} from 'shamir-secret-sharing';
@@ -55,7 +56,7 @@ export async function combineContactRecoveryShares(shares:string[]){
 
 export type RecoveryBackupKey={public_key:string;fingerprint:string;encrypted_private_key:string};
 export type RecoveryBackupDevice={id:string;public_key:string;fingerprint:string;encrypted_private_key?:string;recovery_ciphertext?:string};
-export type RecoveryBackup={v:1;devices:RecoveryBackupDevice[];recovery:RecoveryBackupKey};
+export type RecoveryBackup={v:1;devices:RecoveryBackupDevice[];recovery:RecoveryBackupKey;password_backup?:PasswordBackup};
 export function deviceBackupBinding(memberId:string,device:Pick<RecoveryBackupDevice,'id'>,recoveryFingerprint:string):RecoveryBinding{return{v:1,purpose:'porchday-device-backup',memberId,methodId:device.id,requestId:'',recipientFingerprint:recoveryFingerprint};}
 export async function readRecoveryBackup(backup:RecoveryBackup,secret:string,memberId:string){
  if(backup?.v!==1||!backup.devices?.length)throw Error('Incomplete recovery backup');

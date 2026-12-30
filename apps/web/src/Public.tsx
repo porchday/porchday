@@ -1,3 +1,6 @@
+import {passwordSignIn} from './password-auth';
+import {startAuthentication} from '@simplewebauthn/browser';
+import {prepareLoginKey,bindLoginKey,clearLoginKey,discardEnrollmentPassword} from './login-key';
 import { loginDestination } from "./routes";
 import React, { useEffect, useRef, useState } from "react";
 import { ApiError, auth, post, localDate, displayTimeZone } from "./api";
@@ -9,7 +12,10 @@ function invitationExpiryLabel(value: string) {
   }).format(date));
   // Round in the displayed timezone, including zones with quarter-hour offsets.
   date.setTime(date.getTime() - (minute % 30) * 60_000 - date.getSeconds() * 1000 - date.getMilliseconds());
-  return localDate(date.toISOString());
+  const timeZone = displayTimeZone();
+  const day = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeZone }).format(date);
+  const time = new Intl.DateTimeFormat(undefined, { timeStyle: "short", timeZone }).format(date);
+  return `${day} at ${time}`;
 }
 
 export function PublicHeader({ member = false, authPage = false }: { member?: boolean; authPage?: boolean }) {
@@ -110,6 +116,7 @@ export function AuthPage({
   const successHeading = useRef<HTMLHeadingElement>(null);
   useEffect(() => { if (done) successHeading.current?.focus(); }, [done]);
   const [secondFactor, setSecondFactor] = useState(false);
+  const [passkeyFactor,setPasskeyFactor]=useState(false);
   const [factorCode, setFactorCode] = useState("");
   const [backupCode, setBackupCode] = useState(false);
   const action = useAction();
@@ -181,13 +188,18 @@ export function AuthPage({
     event.preventDefault();
     await action.run(async () => {
       if (secondFactor) {
-        await auth(
+        if(passkeyFactor){
+          const optionsJSON=await auth('two-factor/passkey/options',{});
+          const response=await startAuthentication({optionsJSON:optionsJSON as any});
+          await auth('two-factor/passkey/verify',{response});
+        }else await auth(
           backupCode
             ? "two-factor/verify-backup-code"
             : "two-factor/verify-totp",
           { code: factorCode, trustDevice: false },
         );
         setFactorCode("");
+        await bindLoginKey();
         onSignedIn();
         navigate(
           loginDestination(returnTo),
@@ -234,16 +246,17 @@ export function AuthPage({
         rememberEmail(); setResendAt(Date.now() + 60_000); setNow(Date.now());
         setDone(true);
       } else {
-        const result = await auth("sign-in/email", {
-          email,
-          password,
-          callbackURL: "/",
-        });
+        let result;
+        try {const signed=await passwordSignIn(email,password);result=signed.result;await prepareLoginKey(email,password,signed.credential,signed.legacy);}
+        catch(error){clearLoginKey();throw error;}
         setPassword("");
         try { sessionStorage.removeItem("porchday.signup-email"); } catch { /* optional */ }
         if (result.twoFactorRedirect) {
+          discardEnrollmentPassword();
+          setPasskeyFactor(result.twoFactorMethods?.includes('passkey')===true);
           setSecondFactor(true);
         } else {
+          await bindLoginKey();
           onSignedIn();
           navigate(
             loginDestination(returnTo),
@@ -302,7 +315,7 @@ export function AuthPage({
             </div>
           ) : (
             <form onSubmit={submit}>
-              {secondFactor && (
+              {secondFactor && !passkeyFactor && (
                 <>
                   <Field
                     label={
@@ -407,7 +420,7 @@ export function AuthPage({
                   onChange={(e) => setPassword(e.target.value)}
                   help={
                     join || reset
-                      ? "At least 12 characters."
+                      ? "A unique passphrase of at least 12 characters."
                       : undefined
                   }
                   required
@@ -452,7 +465,7 @@ export function AuthPage({
               )}
               {(!join || !!invitationContext) && <Button type="submit" variant="primary full" busy={action.busy}>
                 {secondFactor
-                  ? "Verify & log in"
+                  ? passkeyFactor ? "Verify with your passkey" : "Verify & log in"
                   : join
                     ? "Create my account"
                     : forgot

@@ -34,3 +34,18 @@ Run `node scripts/preview-mfa-enrollment.mjs` from the repository root with Node
 Validation: current focused Chromium/WebKit tests cover cancelled passkey setup, rejected authenticator codes, successful enrollment, sign-out without completion, absence of SMS/skip, unavailable passkeys and 200% text resizing. Real sign-in passkey integration remains outstanding.
 
 Local real-authenticator trial: use the actual app at port 5181; port 5182 remains simulation only. The existing library still requires password confirmation and recent authentication. Four focused Chromium/WebKit tests and the web build passed for the adapter/UI changes; account enrollment by the owner, real-device acceptance and production deployment remain pending. The password-backed encryption and optional recovery-nudge redesign is still separate unfinished work.
+
+## Working local candidate — December 29
+
+The actual web/API app now implements both enrollment methods, automatic encrypted-key setup and the dismissible recovery reminder. This supersedes the implementation-status paragraphs above; port 5182 remains a simulation, while port 5181 uses the real local API.
+
+- WebAuthn uses SimpleWebAuthn with origin/RP/challenge checks and required user verification. Registration is bound to a fresh verified-email session. Sign-in requires the password first and consumes the existing second-factor challenge. Successful initial enrollment revokes other password-only sessions. Existing recovery passkeys remain separate.
+- New clients derive a separate authentication credential using PBKDF2-SHA256 with 600,000 iterations, a random per-account salt and an authentication-specific domain. The service hashes that credential normally; it does not receive the content-unlocking password. A k-anonymous breached-password check receives only a five-hex-character SHA-1 prefix. Legacy logins remain supported and accounts without encryption keys can upgrade their credential before initial key backup.
+- The existing random recovery secret and OpenPGP key backup are retained. A versioned PBKDF2-SHA256/AES-GCM capsule protects that secret, with random salt/nonce and authenticated member/fingerprint binding. The client verifies both the local representation and a readback before entering the app. Key material stays transient unless the member explicitly chooses remembered-device storage.
+- Password login hands off non-extractable password material across 2FA for at most ten minutes. A fresh authenticator enrollment can reuse the already verified authentication credential once. No password handoff is written to browser storage. Sign-out clears it.
+- Password changes compare and replace the capsule in the credential transaction. Resetting an email login password does not overwrite old encrypted history. A recovered old password/secret can prove possession of the recovery private key and rewrap the backup for the freshly authenticated password. Older clients appending devices preserve the password capsule.
+- Recovery-note saving is available in Account & keys; onboarding never claims a note was saved. Existing legacy backups continue through their existing unlock/recovery routes.
+
+Validation uses synthetic accounts and a browser virtual authenticator. Real owner passkey prompts, native parity and production rollout remain pending. No trusted-device 30-day MFA exemption was added.
+
+Owner acceptance, December 29: the owner reported that passkey setup worked on their phone through the isolated HTTPS preview. This verifies that browser/device path; it is not installed-native or production evidence.

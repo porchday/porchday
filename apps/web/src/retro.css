@@ -2531,7 +2531,7 @@ body
   overflow-wrap: anywhere;
 }
 .auth-layout.auth-simple .form-success > :is(p, svg, .button, details) { margin: 0; }
-.auth-layout.auth-simple .form-success > .button { align-self: flex-start; }
+.auth-layout.auth-simple .form-success > .button { align-self: stretch; width: 100%; }
 .auth-layout.auth-simple .form-success .button { white-space: normal; }
 @media (max-width: 480px) {
   .auth-layout.auth-simple .auth-card { padding: 16px; }

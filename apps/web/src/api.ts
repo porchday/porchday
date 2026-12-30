@@ -1,3 +1,4 @@
+import {passwordAuthBody} from './password-auth';
 import {invalidatePhotos,type PhotoInvalidation} from "./photo-cache";
 import {causalRequestHeaders} from './causal-links';
 import { withPendingSave } from "./pending-saves";
@@ -188,8 +189,8 @@ export const patch = <T = Json>(path: string, data: unknown) =>
   request<T>(path, { method: "PATCH", body: JSON.stringify(data),headers:causalRequestHeaders(data) });
 export const del = <T = Json>(path: string) =>
   request<T>(path, { method: "DELETE" });
-export const auth = <T = Json>(path: string, data: unknown) =>
-  post<T>(`/api/auth/${path}`, data);
+export const auth = async <T = Json>(path: string, data: unknown) =>
+  post<T>(`/api/auth/${path}`, await passwordAuthBody(path,data as Json));
 export function items<T>(value: any): T[] {
   return Array.isArray(value)
     ? value

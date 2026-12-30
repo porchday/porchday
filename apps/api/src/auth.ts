@@ -1,3 +1,4 @@
+import {signinPasskeys} from './signin-passkeys';
 import {privacyPool} from './privacy-operation-context';
 import {sessionDenialAuth} from './session-denial-auth';
 import { betterAuth } from 'better-auth';
@@ -9,7 +10,7 @@ import { sendAccountEmail } from './email';
 import {enqueueAccountEmail} from './email-outbox';
 import {trackPool} from './connection-metrics';
 
-export function createAuth(env: Env, pool: Pool, signupId?: string, inTransaction=false, validateSchema=true, onProvisionError?: (error: unknown) => void) {
+export function createAuth(env: Env, pool: Pool, signupId?: string, inTransaction=false, validateSchema=true, onProvisionError?: (error: unknown) => void,clientCredential=false) {
   const accountEmail=(memberId:string,to:string,subject:string,text:string)=>inTransaction
     ? enqueueAccountEmail(env,pool,memberId,to,subject,text)
     : sendAccountEmail(env,to,subject,text);
@@ -29,7 +30,7 @@ export function createAuth(env: Env, pool: Pool, signupId?: string, inTransactio
         await accountEmail(user.id,user.email,'Confirm a Porchday email change',`Someone requested a change to your account email. Approve this request first, then verify the new address:\n\n${url}\n\nIf this was not you, report it at ${env.APP_URL}/recovery. Never forward this link.`);
       },
     } },
-    plugins:[sessionDenialAuth(env),haveIBeenPwned(),twoFactor({issuer:'Porchday',twoFactorTable:'auth_two_factor',skipVerificationOnEnable:false,accountLockout:{enabled:true,maxFailedAttempts:5,durationSeconds:900}})],
+    plugins:[sessionDenialAuth(env),signinPasskeys(env,pool),...clientCredential?[]:[haveIBeenPwned()],twoFactor({issuer:'Porchday',twoFactorTable:'auth_two_factor',skipVerificationOnEnable:false,accountLockout:{enabled:true,maxFailedAttempts:5,durationSeconds:900}})],
     session: { modelName:'auth_session', expiresIn:60*60*24*7, updateAge:60*60*24, freshAge:60*15, cookieCache:{enabled:false} },
     account: { modelName:'auth_account', accountLinking:{enabled:false} },
     verification: { modelName:'auth_verification', storeIdentifier:{hash:hashToken} },
@@ -48,7 +49,7 @@ export function createAuth(env: Env, pool: Pool, signupId?: string, inTransactio
     emailVerification: {
       sendOnSignUp:true, sendOnSignIn:true, autoSignInAfterVerification:false, expiresIn:3600,
       sendVerificationEmail: async ({user,url}) => {
-        await accountEmail(user.id,user.email,'Verify your Porchday email',`Confirm your email to join Porchday.\n\nOpen this link to verify your email:\n\n${url}\n\nThis link expires in 1 hour.\n\nNext: sign in with the email address and password you chose. New accounts must set up an authenticator app and save sign-in backup codes. Porchday will guide you through saving a recovery note and a spare key for your private photos and posts. You don’t need an existing passkey—we’ll help you create one, or use another device you own.\n\nYour password signs you in. Your recovery note and spare key help you recover your private content if you lose access to your device.\n\nIf you opened this email on another device, you can return to the Porchday app to log in after verification. Never forward this link. If you did not request this, ignore this message.`);
+        await accountEmail(user.id,user.email,'Verify your Porchday email',`Confirm your email to join Porchday.\n\nOpen this link to verify your email:\n\n${url}\n\nThis link expires in 1 hour.\n\nNext: sign in with your email and password to finish setting up your account.\n\nIf you opened this email on another device, you can return to the Porchday app to log in after verification. Never forward this link. If you did not request this, ignore this message.`);
       },
     },
     rateLimit: { enabled:false }, // Durable, hashed-identifier rate limits are applied outside this handler.

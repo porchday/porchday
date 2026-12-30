@@ -95,10 +95,10 @@ export function MfaSettings({required=false,onEnabled}:{required?:boolean;onEnab
   }
   return (
     <section className="panel form-stack" data-diagnostic-private>
-      <h2>{policyRequired?"Set up two-factor authentication (2FA)":"Two-factor authentication (2FA)"}</h2>
-      {policyRequired&&<p>2FA is required for new accounts. Set up an authenticator app and save your backup codes before continuing.</p>}
+      <h2>Two-factor authentication (2FA)</h2>
+      {policyRequired&&!enabled&&<p>Set up 2FA to continue.</p>}
       <p>
-        This asks for a code from an authenticator app when you sign in, in addition to your password. It helps stop someone else signing in. It does not recover lost photos or posts; use your recovery note or spare key for that.
+        2FA adds a verification step when you sign in.
       </p>
       {loadError ? <Alert>Could not check 2FA. Reload to try again.</Alert> : enabled===null ? <p role="status">Checking sign-in security…</p> : setup ? (
         <form className="form-stack" onSubmit={finish}>

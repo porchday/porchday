@@ -62,7 +62,7 @@ export function MfaEnrollment({ service, onComplete, onSignOut }: {
       setQr(await QRCode.toDataURL(result.uri, { width: 200, margin: 2 }));
     });
   }
-  const title = verified ? "2FA is ready" : step === "choose" ? "Set up two-factor authentication (2FA)"
+  const title = verified ? "2FA is ready" : step === "choose" ? "Set up two-factor authentication"
     : "Set up an authenticator app";
 
   return <section className="auth-card mfa-enrollment" data-diagnostic-private>
@@ -71,7 +71,7 @@ export function MfaEnrollment({ service, onComplete, onSignOut }: {
       <p>Your account is protected. Continue when you’re ready.</p>
       <Button variant="primary" busy={action.busy} onClick={() => run(onComplete)}>Continue</Button>
     </> : step === "choose" ? <>
-      <p>Add an extra layer of security to your account.{service.passkey && " Save a passkey on your device or in your password manager."}</p>
+      <p>2FA adds an extra layer of security to your account.{service.passkey && " Save a passkey on your device or in your password manager."}</p>
       <div className="mfa-methods">
         {service.passkey && <div className="mfa-primary-method">
           <Button variant="primary" busy={action.busy} onClick={() => run(async () => {

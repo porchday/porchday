@@ -471,3 +471,9 @@ Local responsive browser checks verified the four destinations at 390px, access 
 Issue [#264](https://github.com/porchday/porchday/issues/264). New accounts receive a server-enforced enrollment gate before member APIs or the encrypted vault become available. Shared SwiftUI RootView/AppModel route MFA_SETUP_REQUIRED to AccountSecurityView on iOS and macOS, including session restoration. The setup screen provides local QR/manual setup, backup codes with acknowledgment and authenticator verification; required accounts have no disable action. Existing accounts retain optional MFA. Password resets do not remove the server policy. Sign-in 2FA does not replace encryption recovery.
 
 Validation: native bootstrap regression added for setup routing, absence of a member/vault unlock, and subsequent unauthorized-session handling. Local full native build/tests could not run because this Mac has only Command Line Tools, not Xcode. Exact-source native CI and hosted/physical-device checks remain pending; no production release is authorized by this note.
+
+## Password-backed signup candidate — December 29
+
+The local web/API candidate for #264/#228 changes credential derivation, adds verified sign-in passkeys, and backs up initial encryption keys with the password. Recovery-note saving is optional. Existing password protocols and encryption-recovery methods remain supported by the server.
+
+Native implementation for the new credential transport, passkey second factor, password capsule, atomic password change and recovered-backup rewrap is **pending** on iOS and macOS. The invitations/history rows are marked implementation pending so this candidate cannot pass the forward production gate. Browser virtual-authenticator checks do not establish native or physical-device parity. No new production deployment or signed native distribution is represented here.
