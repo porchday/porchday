@@ -489,3 +489,8 @@ Local Chromium/WebKit checks cover encrypted playback, mixed-media order, close/
 ## Compact lightbox controls — December 30
 
 The shared web/iOS/macOS viewer hides overlaid arrows at widths up to 640px or landscape heights up to 480px, reveals them on hover for fine pointers, and preserves keyboard-focus visibility. Touch swipe navigation stays available. A forward swipe beyond the confirmed last item closes the fullscreen viewer; pagination errors remain visible instead of dismissing it. The close button retains a subtle focus outline without the global double ring. Shared WKWebView behavior requires no bridge change. Browser regression covers compact input modes and end-of-gallery dismissal; physical-device acceptance remains pending under #181/#49/#114.
+
+
+## Landscape lightbox fit — December 30
+
+The shared web/iOS/macOS viewer uses the full short-landscape viewport for uncropped media. Toolbar and captions overlay instead of reserving 128px of vertical space; empty captions reserve no space. Video captions sit above the native control strip. The same mounted image refits on portrait/landscape rotation, and mouse navigation reveals only over media or navigation controls. Local Chromium/WebKit regression checks include iPhone 16 dimensions and reduced Safari viewport height. WebShellRoot shares this implementation without a bridge change. Exact-source native CI is required before deployment; physical iPhone confirmation remains pending in #181.
