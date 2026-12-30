@@ -58,7 +58,8 @@
         "docs/native-parity.md#compact-lightbox-controls--december-30",
         "docs/native-parity.md#landscape-lightbox-fit--december-30",
         "docs/native-parity.md#safari-visible-viewport-and-viewer-scroll-lock--december-30",
-        "docs/native-parity.md#lightbox-zoom-area--december-30"
+        "docs/native-parity.md#lightbox-zoom-area--december-30",
+        "docs/native-parity.md#safari-overscroll-positioning--december-30"
       ],
       "implementation": {
         "ios": "implemented",
@@ -129,7 +130,8 @@
         "docs/native-parity.md#compact-lightbox-controls--december-30",
         "docs/native-parity.md#landscape-lightbox-fit--december-30",
         "docs/native-parity.md#safari-visible-viewport-and-viewer-scroll-lock--december-30",
-        "docs/native-parity.md#lightbox-zoom-area--december-30"
+        "docs/native-parity.md#lightbox-zoom-area--december-30",
+        "docs/native-parity.md#safari-overscroll-positioning--december-30"
       ],
       "implementation": {
         "ios": "implemented",
@@ -168,7 +170,8 @@
         "docs/native-parity.md#readiness-issue-evidence",
         "docs/native-parity.md#monitor-scheduling-diagnostics--december-23",
         "docs/native-parity.md#recovered-incident-notice-coalescing--december-25",
-        "docs/native-parity.md#media-card-actions-and-square-photo-grids--december-28"
+        "docs/native-parity.md#media-card-actions-and-square-photo-grids--december-28",
+        "docs/native-parity.md#safari-overscroll-positioning--december-30"
       ],
       "implementation": {
         "ios": "implemented",
@@ -222,7 +225,8 @@
         "docs/native-parity.md#compact-lightbox-controls--december-30",
         "docs/native-parity.md#landscape-lightbox-fit--december-30",
         "docs/native-parity.md#safari-visible-viewport-and-viewer-scroll-lock--december-30",
-        "docs/native-parity.md#lightbox-zoom-area--december-30"
+        "docs/native-parity.md#lightbox-zoom-area--december-30",
+        "docs/native-parity.md#safari-overscroll-positioning--december-30"
       ],
       "implementation": {
         "ios": "implemented",

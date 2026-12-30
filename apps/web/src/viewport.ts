@@ -9,7 +9,15 @@ export function trackVisualViewport() {
     let frame = 0;
     const update = () => {
       frame = 0;
-      const values = [viewport?.offsetTop ?? 0, viewport?.offsetLeft ?? 0, viewport?.width ?? innerWidth, viewport?.height ?? innerHeight];
+      const width = viewport?.width ?? innerWidth, height = viewport?.height ?? innerHeight;
+      // Safari exposes transient offsets outside the layout viewport during
+      // rubber-banding. Applying them to fixed surfaces makes the dock bounce.
+      // Keep legitimate keyboard/pinch offsets within the layout bounds.
+      const layoutWidth = Math.max(innerWidth, document.documentElement.clientWidth);
+      const layoutHeight = Math.max(innerHeight, document.documentElement.clientHeight);
+      const left = Math.max(0, Math.min(viewport?.offsetLeft ?? 0, Math.max(0, layoutWidth - width)));
+      const top = Math.max(0, Math.min(viewport?.offsetTop ?? 0, Math.max(0, layoutHeight - height)));
+      const values = [top, left, width, height];
       properties.forEach((name, i) => style.setProperty(name, `${values[i]}px`));
     };
     const schedule = () => { if (!frame) frame = requestAnimationFrame(update); };

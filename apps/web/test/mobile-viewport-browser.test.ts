@@ -8,7 +8,7 @@ it.each(['chromium','webkit'] as const)('%s anchors navigation and nested viewer
  const css=await readFile('apps/web/src/styles.css','utf8')+await readFile('apps/web/src/retro.css','utf8');
  const browser=await(engine==='chromium'?chromium:webkit).launch();
  try{const page=await browser.newPage({viewport:{width:393,height:852},isMobile:true,hasTouch:true});
- await page.route('http://localhost:43218/**',r=>r.fulfill({contentType:'text/html',body:`<meta name="viewport" content="width=device-width,initial-scale=1"><style>${css}</style><main style="height:4000px"><div id="root"></div></main><nav class="mobile-nav"><a href="#">Feed</a><a href="#">Share</a></nav><script>window.viewportState={height:650,width:393,offsetTop:40,offsetLeft:0};for(const key of Object.keys(viewportState))Object.defineProperty(visualViewport,key,{configurable:true,get:()=>viewportState[key]});window.changeViewport=values=>{Object.assign(viewportState,values);visualViewport.dispatchEvent(new Event('resize'));visualViewport.dispatchEvent(new Event('scroll'));};</script><script>${js}</script>`}));
+ await page.route('http://localhost:43218/**',r=>r.fulfill({contentType:'text/html',body:`<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><style>${css}</style><main style="height:4000px"><div id="root"></div></main><nav class="mobile-nav"><a href="#">Feed</a><a href="#">Share</a></nav><script>window.viewportState={height:650,width:393,offsetTop:40,offsetLeft:0};for(const key of Object.keys(viewportState))Object.defineProperty(visualViewport,key,{configurable:true,get:()=>viewportState[key]});window.changeViewport=values=>{Object.assign(viewportState,values);visualViewport.dispatchEvent(new Event('resize'));visualViewport.dispatchEvent(new Event('scroll'));};</script><script>${js}</script>`}));
  await page.goto('http://localhost:43218');const nav=page.locator('.mobile-nav');
  await expect.poll(()=>nav.evaluate(e=>e.getBoundingClientRect().bottom)).toBe(690);
  await page.evaluate(()=>scrollTo(0,800));await expect.poll(()=>page.evaluate(()=>scrollY)).toBe(800);
@@ -21,6 +21,19 @@ it.each(['chromium','webkit'] as const)('%s anchors navigation and nested viewer
  await page.keyboard.press('Escape');await expect.poll(()=>page.locator('dialog[open]').count()).toBe(1);expect(await page.evaluate(()=>document.body.style.position)).toBe('fixed');
  await page.keyboard.press('Escape');await expect.poll(()=>page.locator('dialog[open]').count()).toBe(0);await expect.poll(()=>page.evaluate(()=>scrollY)).toBe(800);expect(await page.evaluate(()=>document.body.style.position)).toBe('');expect(await page.evaluate(()=>document.body.style.overflow)).toBe('');
  await page.evaluate(()=>(window as any).changeViewport({height:650,offsetTop:40}));await expect.poll(()=>nav.evaluate(e=>e.getBoundingClientRect().bottom)).toBe(690);
+ // Safari rubber-banding can report an offset outside the layout viewport.
+ // It must not pull the fixed dock inward or push it off-screen.
+ await page.evaluate(()=>(window as any).changeViewport({height:760,offsetTop:0}));
+ await expect.poll(()=>nav.evaluate(e=>e.getBoundingClientRect().bottom)).toBe(760);
+ for(const offsetTop of [-90,-30,0]){
+  await page.evaluate(async value=>{(window as any).changeViewport({offsetTop:value});await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));},offsetTop);
+  await expect.poll(()=>nav.evaluate(e=>e.getBoundingClientRect().bottom)).toBe(760);
+ }
+ await page.evaluate(()=>(window as any).changeViewport({offsetTop:150}));
+ await expect.poll(()=>nav.evaluate(e=>e.getBoundingClientRect().bottom)).toBe(852);
+ // A real keyboard/chrome resize still moves the dock to the visible edge.
+ await page.evaluate(()=>(window as any).changeViewport({height:400,offsetTop:200}));
+ await expect.poll(()=>nav.evaluate(e=>e.getBoundingClientRect().bottom)).toBe(600);
  await page.evaluate(()=>(window as any).stopViewport());expect(await page.evaluate(()=>document.documentElement.style.getPropertyValue('--visible-height'))).toBe('');
  }finally{await browser.close();}
 },30000);
