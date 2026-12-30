@@ -56,7 +56,8 @@
         "docs/native-parity.md#required-new-account-2fa",
         "docs/native-parity.md#shared-photo-and-video-viewer--december-30",
         "docs/native-parity.md#compact-lightbox-controls--december-30",
-        "docs/native-parity.md#landscape-lightbox-fit--december-30"
+        "docs/native-parity.md#landscape-lightbox-fit--december-30",
+        "docs/native-parity.md#safari-visible-viewport-and-viewer-scroll-lock--december-30"
       ],
       "implementation": {
         "ios": "implemented",
@@ -125,7 +126,8 @@
         "scripts/check-photo-interactions.mjs",
         "docs/native-parity.md#shared-photo-and-video-viewer--december-30",
         "docs/native-parity.md#compact-lightbox-controls--december-30",
-        "docs/native-parity.md#landscape-lightbox-fit--december-30"
+        "docs/native-parity.md#landscape-lightbox-fit--december-30",
+        "docs/native-parity.md#safari-visible-viewport-and-viewer-scroll-lock--december-30"
       ],
       "implementation": {
         "ios": "implemented",
@@ -216,7 +218,8 @@
         "scripts/check-photo-interactions.mjs",
         "docs/native-parity.md#shared-photo-and-video-viewer--december-30",
         "docs/native-parity.md#compact-lightbox-controls--december-30",
-        "docs/native-parity.md#landscape-lightbox-fit--december-30"
+        "docs/native-parity.md#landscape-lightbox-fit--december-30",
+        "docs/native-parity.md#safari-visible-viewport-and-viewer-scroll-lock--december-30"
       ],
       "implementation": {
         "ios": "implemented",

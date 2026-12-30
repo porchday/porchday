@@ -2717,3 +2717,18 @@ figure.video-figure { margin: 0; min-width: 0; width: 100%; }
   .photo-viewer:not(.photo-viewer-inline) .photo-viewer-caption-panel { background: #171612b3; }
   .photo-viewer:not(.photo-viewer-inline):has(.gallery-video, .gallery-legacy-video) .photo-viewer-caption-slot { bottom: max(env(safe-area-inset-bottom), calc((100% - var(--viewer-media-height, 100%)) / 2 + 56px)); }
 }
+
+/* Safari can resize/pan its visible viewport without resizing the layout viewport. */
+.photo-viewer:not(.photo-viewer-inline), .vertical-photo-gallery {
+  inset: var(--visible-top, 0px) auto auto var(--visible-left, 0px);
+  width: var(--visible-width, 100vw);
+  height: var(--visible-height, 100dvh);
+}
+@media (max-width: 740px) {
+  .mobile-nav {
+    bottom: calc(100% - var(--visible-top, 0px) - var(--visible-height, 100%));
+    left: var(--visible-left, 0px);
+    right: auto;
+    width: var(--visible-width, 100%);
+  }
+}

@@ -1,3 +1,4 @@
+import {trackVisualViewport} from "./viewport";
 import {RequiredMfaSetup} from './RequiredMfaSetup';
 import {navigateAfterSaves} from "./ui";
 import type {PublishedPost} from "./Social";
@@ -89,6 +90,7 @@ class ErrorBoundary extends React.Component<
   }
 }
 function App() {
+  useEffect(trackVisualViewport, []);
   const navigationEpoch = useRef(0);
   const route = useRoute(navigationEpoch);
   const navigationAtRender = navigationEpoch.current;
