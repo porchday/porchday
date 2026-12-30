@@ -57,7 +57,8 @@
         "docs/native-parity.md#shared-photo-and-video-viewer--december-30",
         "docs/native-parity.md#compact-lightbox-controls--december-30",
         "docs/native-parity.md#landscape-lightbox-fit--december-30",
-        "docs/native-parity.md#safari-visible-viewport-and-viewer-scroll-lock--december-30"
+        "docs/native-parity.md#safari-visible-viewport-and-viewer-scroll-lock--december-30",
+        "docs/native-parity.md#lightbox-zoom-area--december-30"
       ],
       "implementation": {
         "ios": "implemented",
@@ -127,7 +128,8 @@
         "docs/native-parity.md#shared-photo-and-video-viewer--december-30",
         "docs/native-parity.md#compact-lightbox-controls--december-30",
         "docs/native-parity.md#landscape-lightbox-fit--december-30",
-        "docs/native-parity.md#safari-visible-viewport-and-viewer-scroll-lock--december-30"
+        "docs/native-parity.md#safari-visible-viewport-and-viewer-scroll-lock--december-30",
+        "docs/native-parity.md#lightbox-zoom-area--december-30"
       ],
       "implementation": {
         "ios": "implemented",
@@ -219,7 +221,8 @@
         "docs/native-parity.md#shared-photo-and-video-viewer--december-30",
         "docs/native-parity.md#compact-lightbox-controls--december-30",
         "docs/native-parity.md#landscape-lightbox-fit--december-30",
-        "docs/native-parity.md#safari-visible-viewport-and-viewer-scroll-lock--december-30"
+        "docs/native-parity.md#safari-visible-viewport-and-viewer-scroll-lock--december-30",
+        "docs/native-parity.md#lightbox-zoom-area--december-30"
       ],
       "implementation": {
         "ios": "implemented",
