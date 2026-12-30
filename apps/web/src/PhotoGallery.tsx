@@ -8,6 +8,7 @@ import {VerticalPhotoGallery} from './VerticalPhotoGallery';
 import {FullscreenPhotoGallery} from './FullscreenPhotoGallery';
 import {useNearViewport} from './near-viewport';
 import {photoCache} from './photo-cache';
+import {SegmentedVideo} from './SegmentedVideo';
 import {validatedMedia} from './video';
 
 export type GalleryPhoto={media:MediaPayload;photoProof?:PhotoProof};
@@ -29,7 +30,11 @@ function GalleryController({sources,next,loadMore,children}:{sources:GallerySour
  const open=(media:MediaPayload,source?:string,photoProof?:PhotoProof,trigger?:HTMLElement,mode:'post'|'carousel'='carousel')=>{const id=source??sources[0]?.id;if(!id||!sources.some(row=>row.id===id))return false;(mode==='post'?setSelection:setFullscreen)({source:id,photo:{media,photoProof},trigger,sources:sources.find(s=>s.id===id)?.header?sources.filter(s=>s.id===id):[...sources],next:sources.find(s=>s.id===id)?.header?null:next});return true;};
  return <Gallery.Provider value={open}>{children}{selection&&<VerticalPhotoGallery initial={selection} loadMore={loadMore} onClose={close} onOpenPhoto={(photo,source,trigger)=>setFullscreen({...selection,photo,source,trigger})}/>} {fullscreen&&<FullscreenPhotoGallery key={fullscreen.photo.media.id} initial={fullscreen} loadMore={loadMore} onClose={()=>setFullscreen(null)}/>}</Gallery.Provider>;
 }
-export function GalleryImage({photo,onAvailability,...controls}:{photo:GalleryPhoto;onAvailability?:(available:boolean)=>void;inline?:boolean;onOpen?:(trigger:HTMLElement)=>void;onPrevious?:()=>void;onNext?:()=>void;busy?:boolean;previousDisabled?:boolean;nextDisabled?:boolean;returnFocus?:HTMLElement;onClose:()=>void;notice?:string}){
+export function GalleryImage(props:React.ComponentProps<typeof GalleryImageContent>){
+ if(props.photo.media.videoVersion===2||props.photo.media.videoVersion===3){const {photo,onAvailability,...controls}=props;return <PhotoViewer src="" video dimensions={photo.media} photoKey={photo.media.id} alt={photo.media.alt||""} {...controls}><SegmentedVideo key={photo.media.id} media={photo.media} photoProof={photo.photoProof} viewer onAvailability={onAvailability} onExpand={controls.inline?controls.onOpen:undefined}/></PhotoViewer>;}
+ return <GalleryImageContent {...props}/>;
+}
+function GalleryImageContent({photo,onAvailability,...controls}:{photo:GalleryPhoto;onAvailability?:(available:boolean)=>void;inline?:boolean;onOpen?:(trigger:HTMLElement)=>void;onPrevious?:()=>void;onNext?:()=>void;busy?:boolean;previousDisabled?:boolean;nextDisabled?:boolean;returnFocus?:HTMLElement;onClose:()=>void;notice?:string}){
  const {ref,near:visible}=useNearViewport<HTMLDivElement>(false,1,3);const near=!controls.inline||visible;
  const vault=useVault(),scope=vault.member.id+':'+vault.device.id+':'+vault.keys.map(key=>key.getFingerprint()).sort().join(',');
  const priorScope=useRef(scope);useEffect(()=>{if(priorScope.current!==scope)controls.onClose();priorScope.current=scope;},[scope]);
@@ -54,5 +59,5 @@ export function GalleryImage({photo,onAvailability,...controls}:{photo:GalleryPh
   return()=>{alive=false;controller.abort();if(timer)clearTimeout(timer);if(objectUrl)URL.revokeObjectURL(objectUrl);};
  },[photo.media.id,scope,near]);
  const availability=useRef(onAvailability);availability.current=onAvailability;useEffect(()=>{availability.current?.(!!url&&!error);},[url,error]);
- return <div ref={ref} className="gallery-image"><PhotoViewer dimensions={photo.media} photoKey={photo.media.id} src={url} alt={photo.media.alt||''} {...controls} notice={error||controls.notice||(!url?'Opening photo…':'')}/>{error&&<p role="status">{error}</p>}</div>;
+ return <div ref={ref} className="gallery-image"><PhotoViewer video={photo.media.mime.startsWith("video/")} dimensions={photo.media} photoKey={photo.media.id} src={url} alt={photo.media.alt||''} {...controls} notice={error||controls.notice||(!url?'Opening media…':'')}>{photo.media.mime.startsWith('video/')&&url&&<video className="gallery-legacy-video" src={url} controls playsInline preload="metadata" aria-label={photo.media.alt||'Shared video'}/>}</PhotoViewer>{error&&<p role="status">{error}</p>}</div>;
 }
