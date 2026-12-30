@@ -7,7 +7,7 @@ export function FullscreenPhotoGallery({initial,loadMore,onClose}:{initial:Selec
  const alive=useRef(true),moving=useRef(false),list=useRef([...initial.sources]),cursor=useRef(initial.next),resolved=useRef(new Map<string,GalleryPhoto[]>());
  useEffect(()=>{alive.current=true;return()=>{alive.current=false;};},[]);
  useEffect(()=>subscribePhotos(target=>{const parent=list.current.find(s=>s.id===current.source)?.parentId??current.source;if(!target||('mediaId' in target?target.mediaId===current.photo.media.id:target.parentId===parent))onClose();}),[current,onClose]);
- async function move(direction:1|-1){
+ async function move(direction:1|-1,closeAtEnd=false){
   if(moving.current)return;moving.current=true;setBusy(true);setError('');setEnd(null);
   try{let sourceIndex=list.current.findIndex(s=>s.id===current.source),first=true;
    while(sourceIndex>=0){
@@ -15,8 +15,8 @@ export function FullscreenPhotoGallery({initial,loadMore,onClose}:{initial:Selec
     const source=list.current[sourceIndex],photos=resolved.current.get(source.id)??(await source.photos());if(!alive.current)return;resolved.current.set(source.id,photos);
     const index=first?photos.findIndex(p=>p.media.id===current.photo.media.id)+direction:direction===1?0:photos.length-1;
     if(index>=0&&index<photos.length){setCurrent({source:source.id,photo:photos[index]});return;}first=false;sourceIndex+=direction;
-   }setEnd(direction);
+   }if(closeAtEnd&&direction===1){onClose();return;}setEnd(direction);
   }catch(e){if(alive.current)setError(e instanceof Error?e.message:'Unable to load the next photo.');}finally{if(alive.current){moving.current=false;setBusy(false);}}
  }
- return <GalleryImage photo={current.photo} returnFocus={initial.trigger} onClose={onClose} onPrevious={()=>void move(-1)} onNext={()=>void move(1)} busy={busy} notice={error||(end===1?'No more media.':end===-1?'This is the first item.':'')} previousDisabled={end===-1} nextDisabled={end===1}/>;
+ return <GalleryImage photo={current.photo} returnFocus={initial.trigger} onClose={onClose} onPrevious={()=>void move(-1)} onNext={()=>void move(1)} onSwipeNext={()=>void move(1,true)} busy={busy} notice={error||(end===1?'No more media.':end===-1?'This is the first item.':'')} previousDisabled={end===-1} nextDisabled={end===1}/>;
 }

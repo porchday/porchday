@@ -54,7 +54,8 @@
         "docs/native-parity.md#recovered-incident-notice-coalescing--december-25",
         "docs/native-parity.md#responsive-bottom-navigation--december-28",
         "docs/native-parity.md#required-new-account-2fa",
-        "docs/native-parity.md#shared-photo-and-video-viewer--december-30"
+        "docs/native-parity.md#shared-photo-and-video-viewer--december-30",
+        "docs/native-parity.md#compact-lightbox-controls--december-30"
       ],
       "implementation": {
         "ios": "implemented",
@@ -121,7 +122,8 @@
         "docs/native-parity.md#vertical-photo-browsing-and-conversations--december-28",
         "docs/native-parity.md#photo-comment-behavior-parity--december-28",
         "scripts/check-photo-interactions.mjs",
-        "docs/native-parity.md#shared-photo-and-video-viewer--december-30"
+        "docs/native-parity.md#shared-photo-and-video-viewer--december-30",
+        "docs/native-parity.md#compact-lightbox-controls--december-30"
       ],
       "implementation": {
         "ios": "implemented",
@@ -210,7 +212,8 @@
         "docs/native-parity.md#vertical-photo-browsing-and-conversations--december-28",
         "docs/native-parity.md#photo-comment-behavior-parity--december-28",
         "scripts/check-photo-interactions.mjs",
-        "docs/native-parity.md#shared-photo-and-video-viewer--december-30"
+        "docs/native-parity.md#shared-photo-and-video-viewer--december-30",
+        "docs/native-parity.md#compact-lightbox-controls--december-30"
       ],
       "implementation": {
         "ios": "implemented",
