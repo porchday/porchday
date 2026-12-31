@@ -2741,3 +2741,12 @@ figure.video-figure { margin: 0; min-width: 0; width: 100%; }
 .viewer-video-controls { position: absolute; z-index: 4; bottom: 0; left: 0; right: 0; display: flex; align-items: center; gap: 8px; padding: 8px max(12px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left)); background: #16222ee6; color: #fff; }
 .viewer-video-controls button { min-height: 44px; background: transparent; color: #fff; border: 0; }
 .viewer-video-controls input { flex: 1; min-width: 0; }
+
+/* Auth footer actions use the same link treatment as auth navigation. */
+.auth-navigation .auth-footer-action {
+  display: inline; width: auto; min-height: 0; padding: 0; border: 0;
+  background: transparent; color: inherit; font: inherit; text-decoration: underline;
+  cursor: pointer; box-shadow: none;
+}
+.auth-layout.auth-simple .auth-navigation .auth-footer-action { font-size: var(--auth-support-size); }
+.auth-footer-action:disabled { opacity: .6; cursor: wait; }
