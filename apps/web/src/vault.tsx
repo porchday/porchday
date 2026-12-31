@@ -151,7 +151,7 @@ export function VaultProvider({
   const [passwordBacked,setPasswordBacked]=useState(false);
   const [passwordLoading,setPasswordLoading]=useState(true);
   const [passwordError,setPasswordError]=useState('');
-  const [backupStatus,setBackupStatus]=useState<'loading'|'error'|'setup'|'password'|'recovery'>('loading');
+  const [backupStatus,setBackupStatus]=useState<'loading'|'error'|'reauth'|'setup'|'password'|'recovery'>('loading');
   const [backupAttempt,setBackupAttempt]=useState(0);
   const [password,setPassword]=useState('');
   const [showRecovery,setShowRecovery]=useState(false);
@@ -183,7 +183,7 @@ export function VaultProvider({
           }
         }
       }catch(e){
-        if(!classified)setBackupStatus('error');
+        if(!classified)setBackupStatus(e instanceof Error&&'code' in e&&e.code==='RECENT_AUTH_REQUIRED'?'reauth':'error');
         setPasswordError(e instanceof Error?e.message:'Could not unlock your private content.');
       }finally{
         setPasswordLoading(false);
@@ -424,8 +424,10 @@ export function VaultProvider({
     );
   if (!devices || (!active&&passwordLoading)) return <Loading text="Preparing your private content…" />;
   if(!active)return <main id="main-content" className="auth-layout auth-simple wrap"><section className="auth-card form-stack">
-    <h1>{backupStatus==='error'?'Couldn’t load your private content':backupStatus==='setup'?'Finish setting up your account':'Unlock your private content'}</h1>
-    {backupStatus==='error'?<>
+    <h1>{backupStatus==='reauth'?'Sign in again':backupStatus==='error'?'Couldn’t load your private content':backupStatus==='setup'?'Finish setting up your account':'Unlock your private content'}</h1>
+    {backupStatus==='reauth'?<>
+      <p>Sign out and sign in again to unlock your photos and posts.</p>
+    </>:backupStatus==='error'?<>
       <p>We couldn’t check how to unlock your photos and posts. Try again.</p>
       <Button variant="primary" onClick={retryBackup}>Try again</Button>
     </>:backupStatus==='setup'?<>

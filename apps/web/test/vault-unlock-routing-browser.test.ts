@@ -13,15 +13,15 @@ it.each(['chromium','webkit'] as const)('%s distinguishes backup errors from rec
  const member={id,handle:'unlock_test',status:'active',startup_devices:[device],envelope};
  const bundle=await build({stdin:{contents:`import React,{useEffect,useState}from'react';import{createRoot}from'react-dom/client';import{VaultProvider,useVault}from'./apps/web/src/vault';import{prepareLoginKey,bindLoginKey}from'./apps/web/src/login-key';const f=window.fixture;localStorage.setItem('porchday-device:'+f.member.id,f.device.id);if(f.handoff){await prepareLoginKey('fixture@example.test',f.password);await bindLoginKey();}function Content(){const vault=useVault(),[text,setText]=useState('');useEffect(()=>{vault.open({envelope:f.envelope}).then(v=>setText(v.text));},[]);return <p>{text}</p>;}createRoot(document.getElementById('root')).render(<VaultProvider member={f.member} onAccountDeleted={async()=>{}}><Content/></VaultProvider>);`,resolveDir:process.cwd(),loader:'tsx'},bundle:true,format:'esm',write:false,define:{'process.env.NODE_ENV':'"production"'}});
  const browser=await(engine==='chromium'?chromium:webkit).launch();
- try{for(const mode of ['automatic','password','failed-read','malformed-read']){
-  const context=await browser.newContext(),page=await context.newPage();let failed=mode==='failed-read'||mode==='malformed-read';const mutations:string[]=[];
+ try{for(const mode of ['automatic','password','failed-read','malformed-read','reauth']){
+  const context=await browser.newContext(),page=await context.newPage();let failed=mode==='failed-read'||mode==='malformed-read'||mode==='reauth';const mutations:string[]=[];
   await page.route('http://127.0.0.1:43228/**',async route=>{
    const req=route.request(),path=new URL(req.url()).pathname;
    if(path==='/module.js')return route.fulfill({contentType:'text/javascript',body:bundle.outputFiles[0].text});
    if(path.startsWith('/api/')){
     if(req.method()!=='GET')mutations.push(path);
     if(path==='/api/auth/get-session')return route.fulfill({json:{user:{id,email:'fixture@example.test'}}});
-    if(path==='/api/v1/keys/backup')return failed?route.fulfill(mode==='malformed-read'?{json:{envelope:null}}:{status:503,json:{error:{code:'UNAVAILABLE'}}}):route.fulfill({json:{envelope:backup}});
+    if(path==='/api/v1/keys/backup')return failed?route.fulfill(mode==='malformed-read'?{json:{envelope:null}}:{status:mode==='reauth'?403:503,json:{error:{code:mode==='reauth'?'RECENT_AUTH_REQUIRED':'UNAVAILABLE'}}}):route.fulfill({json:{envelope:backup}});
     if(path==='/api/v1/devices')return route.fulfill({json:{items:[device]}});
     if(path==='/api/v1/me')return route.fulfill({json:member});
     if(path.startsWith('/api/v1/key-recovery'))return route.fulfill({json:{enabled:false,methods:[]}});
@@ -30,6 +30,14 @@ it.each(['chromium','webkit'] as const)('%s distinguishes backup errors from rec
    return route.fulfill({contentType:'text/html',body:'<div id="root"></div><script>window.fixture='+JSON.stringify({member,device,envelope,password,handoff:mode!=='password'}).replaceAll('<','\\u003c')+'</script><script type="module" src="/module.js"></script>'});
   });
   await page.goto('http://127.0.0.1:43228/');
+  if(mode==='reauth'){
+   await page.getByRole('heading',{name:'Sign in again',exact:true}).waitFor();
+   expect(await page.getByLabel('Recovery secret',{exact:true}).count()).toBe(0);
+   expect(await page.getByLabel('Password',{exact:true}).count()).toBe(0);
+   expect(await page.getByRole('button',{name:'Try again',exact:true}).count()).toBe(0);
+   expect(await page.getByRole('button',{name:'Sign out',exact:true}).isVisible()).toBe(true);
+   await context.close();continue;
+  }
   if(failed){
    await page.getByRole('heading',{name:'Couldn’t load your private content'}).waitFor();
    expect(await page.getByLabel('Recovery secret',{exact:true}).count()).toBe(0);
