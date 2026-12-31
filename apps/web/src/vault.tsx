@@ -54,8 +54,9 @@ import {
   type Content,
   type SocialObject,
 } from "./api";
-import { Alert, Button, Field, Loading, useAction } from "./ui";
+import { Alert, ActionFeedback, Icon, Button, Field, Loading, useAction } from "./ui";
 import { LockedAccount } from "./LockedAccount";
+import { PublicHeader } from "./Public";
 import { startInitialProfileSetup,type InitialProfileState } from "./initial-profile-lifecycle";
 import { refreshRecoveredAuthor, requireSealingAuthor, selectRecoveredDevice } from "./recovery-selection";
 import { preparePostAudienceRefresh, startPostAudienceRefresh, type AudienceRefreshState, type RefreshPost } from "./post-audience-refresh";
@@ -448,8 +449,8 @@ export function VaultProvider({
       </div>
     );
   if (!devices || (!active&&passwordLoading)) return <Loading text="Preparing your private content…" />;
-  if(!active)return <main id="main-content" className="auth-layout auth-simple wrap"><section className="auth-card form-stack">
-    <h1>{backupStatus==='error'?'Couldn’t load your private content':backupStatus==='setup'?'Finish setting up your account':'Unlock your private content'}</h1>
+  if(!active)return <><PublicHeader authPage/><main id="main-content" tabIndex={-1} className="auth-layout auth-simple wrap"><section className="auth-card">
+    <h1>{backupStatus==='error'?'Couldn’t load your private content':backupStatus==='setup'?'Finish setting up your account':(backupStatus==='password'||backupStatus==='reauth')&&!showRecovery?'Sign in again':'Recover your private content'}</h1>
     {backupStatus==='error'?<>
       <p>We couldn’t check how to unlock your photos and posts. Try again.</p>
       <Button variant="primary" onClick={retryBackup}>Try again</Button>
@@ -458,14 +459,16 @@ export function VaultProvider({
       <a className="button primary" href="/login">Log in</a>
     </>:<>
       {(backupStatus==='password'||backupStatus==='reauth')&&!showRecovery?<>
-        <p>{backupStatus==='reauth'?'For your security, confirm your password to unlock your photos and posts. You’ll stay signed in.':'Enter your password to unlock your photos and posts on this browser.'}</p>
+        <p>Enter your password to continue.</p>
         <form className="form-stack" onSubmit={e=>{e.preventDefault();if(!action.busy)void action.run(unlockWithPassword);}}>
           <Field label="Password" type="password" autoComplete="current-password" value={password} onChange={e=>setPassword(e.target.value)} disabled={action.busy} required/>
           {unlockFactor&&<Field label="Authenticator code" inputMode="numeric" autoComplete="one-time-code" value={unlockCode} onChange={e=>setUnlockCode(e.target.value.replace(/\D/g,'').slice(0,6))} disabled={action.busy} required/>}
           <label className="check-field"><input type="checkbox" checked={remember} onChange={e=>setRemember(e.target.checked)}/><span>Remember this private device. Signing out clears saved keys.</span></label>
-          <Alert>{action.error||(backupStatus==='reauth'?'':passwordError)}</Alert><Button variant="primary" busy={action.busy}>Unlock</Button>
+          <a className="forgot-link" href="/forgot">Forgot password?</a>
+          <Button type="submit" variant="primary full" busy={action.busy}>Sign in <Icon name="arrow" size={18}/></Button>
+          <ActionFeedback error={action.error||(backupStatus==='reauth'?'':passwordError)}/>
         </form>
-        {backupStatus==='password'&&<button type="button" className="text-button" onClick={()=>{setPassword('');setShowRecovery(true);}}>Can’t unlock with your password?</button>}
+        {backupStatus==='password'&&<button type="button" className="text-button" onClick={()=>{setPassword('');setShowRecovery(true);}}>Trouble signing in?</button>}
       </>:<>
         <p>{backupStatus==='recovery'?'This account uses a saved recovery method to unlock its photos and posts on this browser.':'Use a saved recovery method if your password can’t unlock your photos and posts.'}</p>
         <form className="form-stack" onSubmit={unlock}>
@@ -474,12 +477,12 @@ export function VaultProvider({
           <Alert>{action.error}</Alert><Button variant="primary" busy={action.busy}>Unlock</Button>
         </form>
         {member.status!=='restricted'&&member.status!=='suspended'&&<RecoveryUnlock member={member} onSecret={unlockWithSecret} onPaired={value=>{saveDevice(member.id,value.device.id);setDevices(previous=>[...(previous??[]).filter(d=>d.id!==value.device.id),value.device]);setActive(value);}}/>}
-        {backupStatus==='password'&&<button type="button" className="text-button" onClick={()=>{setSecret('');setShowRecovery(false);}}>Back to password</button>}
+        {backupStatus==='password'&&<button type="button" className="text-button" onClick={()=>{setSecret('');setShowRecovery(false);}}>Back to sign in</button>}
         <p className="small-copy">Resetting your password does not restore access to existing encrypted content.</p>
       </>}
     </>}
     <LockedAccount member={member} onAccountDeleted={onAccountDeleted}/>
-  </section></main>;
+  </section></main></>;
   async function audience(
     audience: Audience,
     groupId?: string | null,

@@ -39,18 +39,18 @@ it.each(['chromium','webkit'] as const)('%s distinguishes backup errors from rec
   });
   await page.goto('http://127.0.0.1:43228/');
   if(mode==='reauth'){
-   await page.getByRole('heading',{name:'Unlock your private content',exact:true}).waitFor();
+   await page.getByRole('heading',{name:'Sign in again',exact:true}).waitFor();
    expect(await page.getByLabel('Recovery secret',{exact:true}).count()).toBe(0);
    await page.getByLabel('Password',{exact:true}).fill('incorrect password');
-   await page.getByRole('button',{name:'Unlock',exact:true}).click();
+   await page.getByRole('button',{name:'Sign in',exact:true}).click();
    await page.getByText('That password was not correct. Try again.',{exact:true}).waitFor();
    await page.getByLabel('Password',{exact:true}).fill(password);
-   await page.getByRole('button',{name:'Unlock',exact:true}).click();
+   await page.getByRole('button',{name:'Sign in',exact:true}).click();
    await page.getByLabel('Authenticator code',{exact:true}).fill('000000');
-   await page.getByRole('button',{name:'Unlock',exact:true}).click();
+   await page.getByRole('button',{name:'Sign in',exact:true}).click();
    await page.getByText('That code was not correct.',{exact:true}).waitFor();
    await page.getByLabel('Authenticator code',{exact:true}).fill('123456');
-   await page.getByRole('button',{name:'Unlock',exact:true}).click();
+   await page.getByRole('button',{name:'Sign in',exact:true}).click();
    await page.getByText('Original encrypted content',{exact:true}).waitFor();
    expect(mutations).not.toContain('/api/auth/sign-out');
   }
@@ -65,11 +65,11 @@ it.each(['chromium','webkit'] as const)('%s distinguishes backup errors from rec
   if(mode==='password'){
    await page.getByLabel('Password',{exact:true}).waitFor();
    expect(await page.getByLabel('Recovery secret',{exact:true}).count()).toBe(0);
-   await page.getByRole('button',{name:'Can’t unlock with your password?'}).click();
+   await page.getByRole('button',{name:'Trouble signing in?'}).click();
    await page.getByLabel('Recovery secret',{exact:true}).waitFor();
-   await page.getByRole('button',{name:'Back to password'}).click();
+   await page.getByRole('button',{name:'Back to sign in'}).click();
    await page.getByLabel('Password',{exact:true}).fill(password);
-   await page.getByRole('button',{name:'Unlock',exact:true}).click();
+   await page.getByRole('button',{name:'Sign in',exact:true}).click();
   }
   await page.getByText('Original encrypted content',{exact:true}).waitFor();
   expect(mutations.filter(path=>path==='/api/v1/devices'||path==='/api/v1/keys/backup')).toEqual([]);
