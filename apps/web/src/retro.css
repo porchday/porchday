@@ -2724,14 +2724,9 @@ figure.video-figure { margin: 0; min-width: 0; width: 100%; }
   width: var(--visible-width, 100vw);
   height: var(--visible-height, 100dvh);
 }
-@media (max-width: 740px) {
-  .mobile-nav {
-    bottom: calc(100% - var(--visible-top, 0px) - var(--visible-height, 100%));
-    left: var(--visible-left, 0px);
-    right: auto;
-    width: var(--visible-width, 100%);
-  }
-}
+/* The dock uses styles.css position: fixed; bottom: 0. Let the browser
+   compositor anchor it during pull-to-refresh and toolbar animation; visual
+   viewport reports arrive separately and must only size the modal viewers. */
 
 /* Zoom media behind the controls; the viewer remains the clipping boundary. */
 .photo-viewer:not(.photo-viewer-inline) .photo-viewer-stage { touch-action: none; }
