@@ -529,3 +529,7 @@ December 30 local validation follow-up supersedes the earlier WebKit sign-out ti
 
 
 December 30 inline sign-in release: PR #278/source `7b27c0359a7dbb1b8c013d745c940547c4b434ff` passed exact-source iOS simulator and macOS build/tests and the maintained production native-parity gate. Production WebShellRoot uses the shared inline sign-in/account-help UI; the alternate PreviousNativeApp requires DEBUG plus the legacy testing flag. No API/schema/bridge change or native binary distribution occurred. The web release is deployed after staging and production acceptance; earlier local-only notes are historical. Physical Safari and installed-native acceptance remain pending. See [release evidence](evidence/inline-signin-release-2026-12-30.md).
+
+## Single-media proportions — December 31, 2026
+
+Single photo and video feed previews preserve source portrait/landscape aspect ratios without a square minimum or viewport-height crop. Multi-item mosaic geometry and full-screen gallery behavior are unchanged. Production iOS and macOS WebShellRoot clients use these same web components; no native bridge, API, schema or encryption changes are required. Exact-source iOS simulator and macOS build/tests remain release gates. Physical-device checks are not claimed.

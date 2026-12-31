@@ -2619,8 +2619,7 @@ figure.video-figure { margin: 0; min-width: 0; width: 100%; }
 .video-frame {
   position: relative;
   width: 100%;
-  max-height: calc(100vh - 160px);
-  max-height: calc(100svh - 160px);
+  max-height: none;
   margin-inline: auto;
   overflow: hidden;
   background: #101820;
@@ -2671,14 +2670,14 @@ figure.video-figure { margin: 0; min-width: 0; width: 100%; }
    against the full grid height for the two shorter tiles. */
 .post-mixed-mosaic > .post-mosaic-tile > * { position: absolute; inset: 0; width: auto; height: auto; }
 
-/* Single feed photos share the video's bounded, full-width preview. */
+/* Single media preserves its source proportions; only multi-item tiles crop. */
 .post-card .post-photos.photos-1 .stable-photo-frame,
 .feed-photo-card > .stable-photo .stable-photo-frame {
-  aspect-ratio: max(1, var(--photo-ratio)) !important;
-  max-height: max(240px, calc(100svh - 160px));
+  aspect-ratio: var(--photo-ratio) !important;
+  max-height: none;
 }
 .post-card .post-photos.photos-1 .stable-photo-frame > img,
-.feed-photo-card > .stable-photo .stable-photo-frame > img { object-fit: cover; }
+.feed-photo-card > .stable-photo .stable-photo-frame > img { object-fit: contain; }
 .post-card .post-photos.photos-1 .stable-photo figcaption,
 .feed-photo-card > .stable-photo figcaption {
   font-size: 14px; line-height: 1.6; padding: 0; margin: 0 0 12px;
