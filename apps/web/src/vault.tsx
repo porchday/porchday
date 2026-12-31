@@ -44,6 +44,8 @@ import {
 } from "@porchday/crypto/browser";
 import {
   get,
+  auth,
+  ApiError,
   post,
   request,
   items,
@@ -154,6 +156,8 @@ export function VaultProvider({
   const [backupStatus,setBackupStatus]=useState<'loading'|'error'|'reauth'|'setup'|'password'|'recovery'>('loading');
   const [backupAttempt,setBackupAttempt]=useState(0);
   const [password,setPassword]=useState('');
+  const [unlockCode,setUnlockCode]=useState('');
+  const [unlockFactor,setUnlockFactor]=useState(false);
   const [showRecovery,setShowRecovery]=useState(false);
   const passwordTask=useRef<Promise<void>|null>(null);
   const passwordRebind=useRef(false);
@@ -193,6 +197,27 @@ export function VaultProvider({
       }
     })();
   },[devices,backupAttempt]);
+  async function unlockWithPassword(){
+    let result;
+    try{result=await get('/keys/backup');}
+    catch(error){
+      if(!(error instanceof ApiError)||error.code!=='RECENT_AUTH_REQUIRED')throw error;
+      try{await auth('confirm-password',{memberId:member.id,password,...unlockFactor?{code:unlockCode}:{}});}
+      catch(confirmationError){
+        if(confirmationError instanceof ApiError&&confirmationError.code==='TWO_FACTOR_REQUIRED')setUnlockFactor(true);
+        throw confirmationError;
+      }
+      result=await get('/keys/backup');
+    }
+    const envelope=result.envelope as Backup;
+    if(envelope?.v!==1||!Array.isArray(envelope.devices)||!envelope.devices.length||!envelope.recovery?.fingerprint)throw Error('Could not load your encrypted backup. Try again.');
+    setPasswordBacked(!!envelope.password_backup);
+    setBackupStatus(envelope.password_backup?'password':'recovery');
+    if(!envelope.password_backup){setPassword('');setUnlockCode('');setUnlockFactor(false);return;}
+    const recovered=await unlockRecoveryPassword(envelope.password_backup,await passwordMaterial(password),member.id,envelope.recovery.fingerprint);
+    await unlockWithSecret(recovered);
+    setPassword('');setUnlockCode('');setUnlockFactor(false);setPasswordError('');
+  }
   function retryBackup(){
     if(!devices?.length){location.reload();return;}
     passwordTask.current=null;setPasswordLoading(true);setBackupStatus('loading');setPasswordError('');setBackupAttempt(value=>value+1);
@@ -424,24 +449,23 @@ export function VaultProvider({
     );
   if (!devices || (!active&&passwordLoading)) return <Loading text="Preparing your private content…" />;
   if(!active)return <main id="main-content" className="auth-layout auth-simple wrap"><section className="auth-card form-stack">
-    <h1>{backupStatus==='reauth'?'Sign in again':backupStatus==='error'?'Couldn’t load your private content':backupStatus==='setup'?'Finish setting up your account':'Unlock your private content'}</h1>
-    {backupStatus==='reauth'?<>
-      <p>Sign out and sign in again to unlock your photos and posts.</p>
-    </>:backupStatus==='error'?<>
+    <h1>{backupStatus==='error'?'Couldn’t load your private content':backupStatus==='setup'?'Finish setting up your account':'Unlock your private content'}</h1>
+    {backupStatus==='error'?<>
       <p>We couldn’t check how to unlock your photos and posts. Try again.</p>
       <Button variant="primary" onClick={retryBackup}>Try again</Button>
     </>:backupStatus==='setup'?<>
       <p>Sign in again to finish setting up your private content.</p>
       <a className="button primary" href="/login">Log in</a>
     </>:<>
-      {backupStatus==='password'&&!showRecovery?<>
-        <p>Enter your password to unlock your photos and posts on this browser.</p>
-        <form className="form-stack" onSubmit={e=>{e.preventDefault();void action.run(async()=>{const {envelope}=await get('/keys/backup');const recovered=await unlockRecoveryPassword(envelope.password_backup,await passwordMaterial(password),member.id,envelope.recovery.fingerprint);await unlockWithSecret(recovered);setPassword('');});}}>
-          <Field label="Password" type="password" autoComplete="current-password" value={password} onChange={e=>setPassword(e.target.value)} required/>
+      {(backupStatus==='password'||backupStatus==='reauth')&&!showRecovery?<>
+        <p>{backupStatus==='reauth'?'For your security, confirm your password to unlock your photos and posts. You’ll stay signed in.':'Enter your password to unlock your photos and posts on this browser.'}</p>
+        <form className="form-stack" onSubmit={e=>{e.preventDefault();if(!action.busy)void action.run(unlockWithPassword);}}>
+          <Field label="Password" type="password" autoComplete="current-password" value={password} onChange={e=>setPassword(e.target.value)} disabled={action.busy} required/>
+          {unlockFactor&&<Field label="Authenticator code" inputMode="numeric" autoComplete="one-time-code" value={unlockCode} onChange={e=>setUnlockCode(e.target.value.replace(/\D/g,'').slice(0,6))} disabled={action.busy} required/>}
           <label className="check-field"><input type="checkbox" checked={remember} onChange={e=>setRemember(e.target.checked)}/><span>Remember this private device. Signing out clears saved keys.</span></label>
-          <Alert>{action.error||passwordError}</Alert><Button variant="primary" busy={action.busy}>Unlock</Button>
+          <Alert>{action.error||(backupStatus==='reauth'?'':passwordError)}</Alert><Button variant="primary" busy={action.busy}>Unlock</Button>
         </form>
-        <button type="button" className="text-button" onClick={()=>{setPassword('');setShowRecovery(true);}}>Can’t unlock with your password?</button>
+        {backupStatus==='password'&&<button type="button" className="text-button" onClick={()=>{setPassword('');setShowRecovery(true);}}>Can’t unlock with your password?</button>}
       </>:<>
         <p>{backupStatus==='recovery'?'This account uses a saved recovery method to unlock its photos and posts on this browser.':'Use a saved recovery method if your password can’t unlock your photos and posts.'}</p>
         <form className="form-stack" onSubmit={unlock}>
