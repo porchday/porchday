@@ -124,14 +124,20 @@ export async function unsubscribeCurrentPush() {
       await del(`/push/subscriptions/${encodeURIComponent(stored.id)}`);
   } catch {
   } finally {
-    if ("serviceWorker" in navigator) {
-      const registration = await navigator.serviceWorker
-        .getRegistration("/")
-        .catch(() => undefined);
-      const subscription = await registration?.pushManager
-        ?.getSubscription()
-        .catch(() => null);
-      await subscription?.unsubscribe().catch(() => false);
+    // Safari can leave getSubscription pending even when notifications were
+    // never enabled. Browser cleanup must not prevent server session revocation.
+    if ("serviceWorker" in navigator && "Notification" in window && Notification.permission === "granted") {
+      let timer:ReturnType<typeof setTimeout>|undefined;
+      try {
+        await Promise.race([
+          (async()=>{
+            const registration=await navigator.serviceWorker.getRegistration("/");
+            const subscription=await registration?.pushManager?.getSubscription();
+            await subscription?.unsubscribe();
+          })().catch(()=>{}),
+          new Promise<void>(resolve=>{timer=setTimeout(resolve,1500);}),
+        ]);
+      } finally { clearTimeout(timer); }
     }
     try {
       localStorage.removeItem(storageKey);

@@ -129,7 +129,7 @@ function App() {
   }
   useEffect(() => {
     if (
-      (isMemberPath(path) || path === "/staff/moderation" || informationPage) &&
+      (isMemberPath(path) || path === "/staff/moderation" || path === "/account-help" || informationPage) &&
       !member &&
       !loading &&
       !restricted
