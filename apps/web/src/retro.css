@@ -2710,7 +2710,7 @@ figure.video-figure { margin: 0; min-width: 0; width: 100%; }
 
 /* Short landscape viewports need the image area, not stacked control rows. */
 .photo-viewer-caption-slot:has(.photo-viewer-caption:empty) { display: none; }
-@media (orientation: landscape) and (max-height: 480px) {
+@media all {
   .photo-viewer:not(.photo-viewer-inline) .photo-viewer-toolbar { position: absolute; z-index: 3; top: 0; left: 0; right: 0; padding: max(8px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) 8px max(12px, env(safe-area-inset-left)); background: linear-gradient(#171612b3, transparent); pointer-events: none; }
   .photo-viewer:not(.photo-viewer-inline) .photo-viewer-toolbar button { pointer-events: auto; }
   .photo-viewer:not(.photo-viewer-inline) .photo-viewer-caption-slot { position: absolute; bottom: env(safe-area-inset-bottom); z-index: 1; }
@@ -2732,3 +2732,17 @@ figure.video-figure { margin: 0; min-width: 0; width: 100%; }
     width: var(--visible-width, 100%);
   }
 }
+
+/* Zoom media behind the controls; the viewer remains the clipping boundary. */
+.photo-viewer:not(.photo-viewer-inline) .photo-viewer-stage { touch-action: none; }
+.photo-viewer-zoomed .photo-viewer-stage > .gallery-video,
+.photo-viewer-zoomed .video-viewer-content { width: 100%; height: 100%; margin: 0; }
+.photo-viewer-zoomed .video-frame > :is(img, video),
+.photo-viewer-zoomed .gallery-legacy-video {
+  transform: translate(var(--viewer-pan-x), var(--viewer-pan-y)) scale(var(--viewer-zoom));
+  object-fit: contain;
+}
+.photo-viewer-zoomed:has(video) .photo-viewer-caption-slot { bottom: max(env(safe-area-inset-bottom), 56px) !important; }
+.viewer-video-controls { position: absolute; z-index: 4; bottom: 0; left: 0; right: 0; display: flex; align-items: center; gap: 8px; padding: 8px max(12px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left)); background: #16222ee6; color: #fff; }
+.viewer-video-controls button { min-height: 44px; background: transparent; color: #fff; border: 0; }
+.viewer-video-controls input { flex: 1; min-width: 0; }
