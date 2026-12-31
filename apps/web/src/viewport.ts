@@ -1,4 +1,4 @@
-/** Keep fixed app surfaces aligned with the visible area, including Safari chrome. */
+/** Size fullscreen viewers to the visible area, including Safari chrome. */
 let users = 0;
 let stop: (() => void) | undefined;
 export function trackVisualViewport() {
@@ -11,7 +11,7 @@ export function trackVisualViewport() {
       frame = 0;
       const width = viewport?.width ?? innerWidth, height = viewport?.height ?? innerHeight;
       // Safari exposes transient offsets outside the layout viewport during
-      // rubber-banding. Applying them to fixed surfaces makes the dock bounce.
+      // rubber-banding. Do not let them move fullscreen viewers off-screen.
       // Keep legitimate keyboard/pinch offsets within the layout bounds.
       const layoutWidth = Math.max(innerWidth, document.documentElement.clientWidth);
       const layoutHeight = Math.max(innerHeight, document.documentElement.clientHeight);
