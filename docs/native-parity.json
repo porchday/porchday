@@ -135,7 +135,8 @@
         "docs/native-parity.md#lightbox-zoom-area--december-30",
         "docs/native-parity.md#safari-overscroll-positioning--december-30",
         "docs/native-parity.md#browser-owned-mobile-dock--december-30",
-        "docs/native-parity.md#unlock-routing-and-account-help--december-30"
+        "docs/native-parity.md#unlock-routing-and-account-help--december-30",
+        "docs/native-parity.md#single-media-proportions--december-31-2026"
       ],
       "implementation": {
         "ios": "implemented",
@@ -234,7 +235,8 @@
         "docs/native-parity.md#lightbox-zoom-area--december-30",
         "docs/native-parity.md#safari-overscroll-positioning--december-30",
         "docs/native-parity.md#browser-owned-mobile-dock--december-30",
-        "docs/native-parity.md#unlock-routing-and-account-help--december-30"
+        "docs/native-parity.md#unlock-routing-and-account-help--december-30",
+        "docs/native-parity.md#single-media-proportions--december-31-2026"
       ],
       "implementation": {
         "ios": "implemented",
