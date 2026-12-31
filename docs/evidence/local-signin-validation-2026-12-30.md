@@ -20,6 +20,8 @@ Account-switch tests also verify that failed server logout does not navigate awa
 
 ## Test-harness notes and limits
 
+Release CI exposed an existing incomplete photo-calendar fixture: `/platform-invitations` returned `{ok:true}` instead of its list response. If it resolved before leaving Connections, the invitation component threw and remounted the test tree, failing the composer-identity assertion. Reproduced with both candidate and previous `main.tsx`. The fixture now returns an empty invitation list and waits for that list to render before navigating back. The original composer identity, retained-draft and page-error assertions remain intact; the full Chromium check passes.
+
 Initial overlapping synthetic-account runs caused transient later-login failures; final real-session runs were sequential. Service-worker interception hid an injected network failure in WebKit; the fault-injection run disables service workers, while the real aged-session/account-switch run uses normal service-worker behavior.
 
 WebKit automation is not physical iPhone Safari acceptance. No new native iOS/macOS build/test, production mail delivery, physical passkey prompt or deployment was performed. Existing native release gates remain required before production. No credentials or recovery material are included here.
