@@ -52,7 +52,7 @@ import {
   type Content,
   type SocialObject,
 } from "./api";
-import { Alert, Button, Field, Icon, Loading, useAction } from "./ui";
+import { Alert, Button, Field, Loading, useAction } from "./ui";
 import { LockedAccount } from "./LockedAccount";
 import { startInitialProfileSetup,type InitialProfileState } from "./initial-profile-lifecycle";
 import { refreshRecoveredAuthor, requireSealingAuthor, selectRecoveredDevice } from "./recovery-selection";
@@ -151,29 +151,52 @@ export function VaultProvider({
   const [passwordBacked,setPasswordBacked]=useState(false);
   const [passwordLoading,setPasswordLoading]=useState(true);
   const [passwordError,setPasswordError]=useState('');
+  const [backupStatus,setBackupStatus]=useState<'loading'|'error'|'setup'|'password'|'recovery'>('loading');
+  const [backupAttempt,setBackupAttempt]=useState(0);
+  const [password,setPassword]=useState('');
+  const [showRecovery,setShowRecovery]=useState(false);
   const passwordTask=useRef<Promise<void>|null>(null);
   const passwordRebind=useRef(false);
   useEffect(()=>{
     if(!devices)return;
     if(!passwordTask.current)passwordTask.current=(async()=>{
       const material=loginKey(member.id);
-      if(!devices.length){
-        if(!material||['restricted','suspended'].includes(member.status||''))return;
-        await upgradeLoginCredential(member.id);
-        const restored=await createPasswordVault(member.id,material,()=>loginKey(member.id)===material);
-        if(loginKey(member.id)!==material)return;
-        saveDevice(member.id,restored.device.id);setPasswordBacked(true);setDevices([restored.device]);setActive(restored);
-      }else{
-        const {envelope}=await get('/keys/backup') as {envelope:Backup};
-        setPasswordBacked(!!envelope.password_backup);
-        if(!active&&material&&envelope.password_backup){
-          let recovered:string;
-          try{recovered=await unlockRecoveryPassword(envelope.password_backup,material,member.id,envelope.recovery.fingerprint);}catch(error){passwordRebind.current=true;throw error;}
-          await unlockWithSecret(recovered);
+      let classified=false;
+      try{
+        if(!devices.length){
+          setBackupStatus('setup');
+          if(!material||['restricted','suspended'].includes(member.status||'')){classified=true;return;}
+          await upgradeLoginCredential(member.id);
+          const restored=await createPasswordVault(member.id,material,()=>loginKey(member.id)===material);
+          if(loginKey(member.id)!==material)return;
+          classified=true;saveDevice(member.id,restored.device.id);setPasswordBacked(true);setDevices([restored.device]);setActive(restored);
+        }else{
+          const {envelope}=await get('/keys/backup') as {envelope:Backup};
+          if(envelope?.v!==1||!Array.isArray(envelope.devices)||!envelope.devices.length||!envelope.recovery?.fingerprint)throw Error('Could not load your encrypted backup.');
+          classified=true;
+          setPasswordBacked(!!envelope.password_backup);
+          setBackupStatus(envelope.password_backup?'password':'recovery');
+          if(!active&&material&&loginKey(member.id)===material&&envelope.password_backup){
+            let recovered:string;
+            try{recovered=await unlockRecoveryPassword(envelope.password_backup,material,member.id,envelope.recovery.fingerprint);}catch(error){passwordRebind.current=true;throw error;}
+            await unlockWithSecret(recovered);
+          }
         }
+      }catch(e){
+        if(!classified)setBackupStatus('error');
+        setPasswordError(e instanceof Error?e.message:'Could not unlock your private content.');
+      }finally{
+        setPasswordLoading(false);
+        // A failed lookup is retryable. Keep the existing short-lived sign-in
+        // handoff so Retry can unlock automatically, without another password.
+        if(classified&&!passwordRebind.current&&material&&loginKey(member.id)===material)clearLoginKey();
       }
-    })().catch(e=>setPasswordError(e.message)).finally(()=>{setPasswordLoading(false);if(!passwordRebind.current)clearLoginKey();});
-  },[devices]);
+    })();
+  },[devices,backupAttempt]);
+  function retryBackup(){
+    if(!devices?.length){location.reload();return;}
+    passwordTask.current=null;setPasswordLoading(true);setBackupStatus('loading');setPasswordError('');setBackupAttempt(value=>value+1);
+  }
   const [secret, setSecret] = useState("");
   const [remember, setRemember] = useState(false);
   const [profileSetup, setProfileSetup] = useState<{key:string;state:InitialProfileState}|null>(null);
@@ -400,82 +423,37 @@ export function VaultProvider({
       </div>
     );
   if (!devices || (!active&&passwordLoading)) return <Loading text="Preparing your private content…" />;
-  if(!active&&(!devices.length||passwordBacked))return <main id="main-content" className="auth-layout auth-simple wrap"><section className="auth-card form-stack">
-    <h1>{devices.length?'Unlock your private content':'Finish setting up your account'}</h1>
-    <Alert>{passwordError}</Alert>
-    {!devices.length?<><p>Sign in once more to securely back up your encryption keys with your password.</p><a className="button primary" href="/login">Log in</a></>:<>
-      <p>Enter your password to unlock your photos and posts on this browser.</p>
-      <form className="form-stack" onSubmit={e=>{e.preventDefault();void action.run(async()=>{const {envelope}=await get('/keys/backup');const recovered=await unlockRecoveryPassword(envelope.password_backup,await passwordMaterial(secret),member.id,envelope.recovery.fingerprint);await unlockWithSecret(recovered);setSecret('');});}}>
-        <Field label="Password" type="password" autoComplete="current-password" value={secret} onChange={e=>setSecret(e.target.value)} required/>
-        <label className="check-field"><input type="checkbox" checked={remember} onChange={e=>setRemember(e.target.checked)}/><span>Remember keys on this private device. Signing out clears them.</span></label><Alert>{action.error}</Alert><Button variant="primary" busy={action.busy}>Unlock</Button>
-      </form>
-      <details><summary>Use a saved recovery method</summary><form className="form-stack" onSubmit={unlock}><Field label="Recovery secret" type="password" autoComplete="off" value={secret} onChange={e=>setSecret(e.target.value)} required/><Button busy={action.busy}>Unlock with recovery secret</Button></form><RecoveryUnlock member={member} onSecret={unlockWithSecret} onPaired={value=>{saveDevice(member.id,value.device.id);setDevices(previous=>[...(previous??[]).filter(d=>d.id!==value.device.id),value.device]);setActive(value);}}/></details>
+  if(!active)return <main id="main-content" className="auth-layout auth-simple wrap"><section className="auth-card form-stack">
+    <h1>{backupStatus==='error'?'Couldn’t load your private content':backupStatus==='setup'?'Finish setting up your account':'Unlock your private content'}</h1>
+    {backupStatus==='error'?<>
+      <p>We couldn’t check how to unlock your photos and posts. Try again.</p>
+      <Button variant="primary" onClick={retryBackup}>Try again</Button>
+    </>:backupStatus==='setup'?<>
+      <p>Sign in again to finish setting up your private content.</p>
+      <a className="button primary" href="/login">Log in</a>
+    </>:<>
+      {backupStatus==='password'&&!showRecovery?<>
+        <p>Enter your password to unlock your photos and posts on this browser.</p>
+        <form className="form-stack" onSubmit={e=>{e.preventDefault();void action.run(async()=>{const {envelope}=await get('/keys/backup');const recovered=await unlockRecoveryPassword(envelope.password_backup,await passwordMaterial(password),member.id,envelope.recovery.fingerprint);await unlockWithSecret(recovered);setPassword('');});}}>
+          <Field label="Password" type="password" autoComplete="current-password" value={password} onChange={e=>setPassword(e.target.value)} required/>
+          <label className="check-field"><input type="checkbox" checked={remember} onChange={e=>setRemember(e.target.checked)}/><span>Remember this private device. Signing out clears saved keys.</span></label>
+          <Alert>{action.error||passwordError}</Alert><Button variant="primary" busy={action.busy}>Unlock</Button>
+        </form>
+        <button type="button" className="text-button" onClick={()=>{setPassword('');setShowRecovery(true);}}>Can’t unlock with your password?</button>
+      </>:<>
+        <p>{backupStatus==='recovery'?'This account uses a saved recovery method to unlock its photos and posts on this browser.':'Use a saved recovery method if your password can’t unlock your photos and posts.'}</p>
+        <form className="form-stack" onSubmit={unlock}>
+          <Field label="Recovery secret" type="password" autoComplete="off" value={secret} onChange={e=>setSecret(e.target.value)} spellCheck={false} required/>
+          <label className="check-field"><input type="checkbox" checked={remember} onChange={e=>setRemember(e.target.checked)}/><span>Remember this private device. Signing out clears saved keys.</span></label>
+          <Alert>{action.error}</Alert><Button variant="primary" busy={action.busy}>Unlock</Button>
+        </form>
+        {member.status!=='restricted'&&member.status!=='suspended'&&<RecoveryUnlock member={member} onSecret={unlockWithSecret} onPaired={value=>{saveDevice(member.id,value.device.id);setDevices(previous=>[...(previous??[]).filter(d=>d.id!==value.device.id),value.device]);setActive(value);}}/>}
+        {backupStatus==='password'&&<button type="button" className="text-button" onClick={()=>{setSecret('');setShowRecovery(false);}}>Back to password</button>}
+        <p className="small-copy">Resetting your password does not restore access to existing encrypted content.</p>
+      </>}
     </>}
-    <p className="small-copy">A password reset cannot unlock old content without your previous password or a saved recovery method.</p>
     <LockedAccount member={member} onAccountDeleted={onAccountDeleted}/>
   </section></main>;
-  if (!active)
-    return (
-      <main id="main-content" className="vault-page">
-        <span className="feature-icon sage">
-          <Icon name="lock" size={30} />
-        </span>
-        <span className="eyebrow">ENCRYPTION</span>
-        <h1>
-          {devices.length
-            ? "Unlock your account"
-            : "Keep your photos and posts safe"}
-        </h1>
-        <p>
-          Your email and password sign you in. A separate private key unlocks
-          your photos and posts. Porchday cannot read them or replace a lost key.
-        </p>
-        <div className="panel form-stack">
-          <Alert>{action.error}</Alert>
-
-            <form className="form-stack" onSubmit={unlock}>
-              <h2>Unlock this device</h2>
-              <p>
-                {["restricted", "suspended"].includes(member.status || "")
-                  ? "Use your saved recovery secret to read existing encrypted content and export your data. This does not enroll a new device or restore restricted social features."
-                  : "Use your saved recovery secret to unlock your history and authorize this device. Password resets do not restore these keys."}
-              </p>
-              <Field
-                label="Encryption recovery secret"
-                type="password"
-                autoComplete="off"
-                value={secret}
-                onChange={(e) => setSecret(e.target.value)}
-                spellCheck={false}
-                required
-              />
-              <label className="check-field">
-                <input
-                  type="checkbox"
-                  checked={remember}
-                  onChange={(e) => setRemember(e.target.checked)}
-                />
-                <span>
-                  Remember this private device. Anyone who can use this browser
-                  may be able to read your content. Signing out clears stored
-                  keys.
-                </span>
-              </label>
-              <Button variant="primary" busy={action.busy}>
-                Unlock <Icon name="lock" size={17} />
-              </Button>
-            </form>
-
-        </div>
-        {devices.length>0 && member.status!=='restricted' && member.status!=='suspended' && <RecoveryUnlock member={member} onSecret={unlockWithSecret} onPaired={value=>{saveDevice(member.id,value.device.id);setDevices(previous=>[...(previous??[]).filter(d=>d.id!==value.device.id),value.device]);setActive(value);}}/>}
-        <p className="small-copy">
-          Encryption protects content, not every detail: the service still needs
-          account, connection, delivery, and timing metadata.{" "}
-          <a href="/privacy">Read the privacy notice.</a>
-        </p>
-        <LockedAccount member={member} onAccountDeleted={onAccountDeleted} />
-      </main>
-    );
   async function audience(
     audience: Audience,
     groupId?: string | null,

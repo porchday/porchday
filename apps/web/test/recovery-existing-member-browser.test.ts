@@ -45,7 +45,7 @@ it.each(['chromium','webkit'] as const)('%s preserves existing-device and origin
     });
     await page.goto('http://127.0.0.1:43196/'+mode);
     if(mode==='saved-secret'){
-      await page.getByLabel('Encryption recovery secret',{exact:true}).fill(keys.recoverySecret);
+      await page.getByLabel('Recovery secret',{exact:true}).fill(keys.recoverySecret);
       await page.getByRole('checkbox',{name:/Remember this private device/}).check();
       await page.getByRole('button',{name:'Unlock',exact:true}).click();
     }

@@ -17,14 +17,8 @@ export function LockedAccount({ member, onAccountDeleted }: { member: Member; on
     location.assign("/login");
   }
   return (
-    <section className="panel form-stack locked-account">
-      <h2>Your account is still yours.</h2>
-      <p>
-        Signed in as <strong>@{member.handle}</strong>. You can sign in again
-        for a fresh security session, report a stolen account, or delete your
-        account without unlocking content.
-      </p>
-      <div className="button-row">
+    <section className="auth-bottom form-stack locked-account">
+      <p className="small-copy">Signed in as <strong>@{member.handle}</strong></p>
         <Button
           variant="outline"
           busy={action.busy}
@@ -33,13 +27,15 @@ export function LockedAccount({ member, onAccountDeleted }: { member: Member; on
           <Icon name="logout" size={16} />
           Sign out
         </Button>
+      <details>
+        <summary>Account help</summary>
+        <div className="form-stack">
         <a href="/stolen-account" className="text-link">
           My account was stolen
         </a>
         <a href="/appeals" className="text-link">
           Appeals
         </a>
-      </div>
       <details
         open={deleting}
         onToggle={(e) => setDeleting(e.currentTarget.open)}
@@ -48,8 +44,8 @@ export function LockedAccount({ member, onAccountDeleted }: { member: Member; on
         <div className="form-stack">
           <p>
             Deletion removes your encrypted content and connections. It cannot
-            be undone. Exporting readable content requires your recovery secret
-            first. Transfer or delete groups you own before deleting your
+            be undone. Unlock your content before exporting it.
+            Transfer or delete groups you own before deleting your
             account.
           </p>
           <Button
@@ -117,6 +113,8 @@ export function LockedAccount({ member, onAccountDeleted }: { member: Member; on
             Requires a recent sign-in. A security hold can temporarily pause
             deletion while ownership is reviewed.
           </p>
+        </div>
+      </details>
         </div>
       </details>
       <Alert>{action.error}</Alert>
