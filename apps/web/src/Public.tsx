@@ -77,7 +77,7 @@ export function Landing() {
 function AuthNavigation({ login = false, onResend }: { login?: boolean; onResend?: React.MouseEventHandler<HTMLAnchorElement> }) {
   return <nav className="auth-bottom auth-navigation" aria-label="Account help">
     <span>{login ? <>Have an invitation? <a href="/join">Join Porchday</a></> : <>Already have an account? <a href="/login">Log in</a></>}</span>
-    <div className="auth-secondary-links"><a href="/verify" onClick={onResend}>Resend email verification</a><span aria-hidden="true">·</span><a href="/stolen-account">My account was stolen</a></div>
+    <div className="auth-secondary-links"><a href="/verify" onClick={onResend}>Resend email verification</a><span aria-hidden="true">·</span><a href="/account-help">Account help</a></div>
   </nav>;
 }
 

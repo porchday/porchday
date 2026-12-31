@@ -1,41 +1,34 @@
 import React, { useRef, useState } from "react";
 import { del, get, items, type Json, type Member } from "./api";
-import { Alert, Button, Field, Icon, useAction } from "./ui";
+import { Alert, Button, Field, useAction } from "./ui";
 import { signOutSafely } from "./logout";
 import { DeletionUnconfirmedError, requestAccountDeletion } from "./account-deletion";
 
-/** Account access and deletion never depend on possessing encryption keys. */
-export function LockedAccount({ member, onAccountDeleted }: { member: Member; onAccountDeleted: () => Promise<void> }) {
+/** Switching accounts clears this session and its saved device keys first. */
+export function LockedAccount({member}: {member:Member;onAccountDeleted?:()=>Promise<void>}) {
+  const action=useAction();
+  const leave=(destination:string)=>action.run(async()=>{await signOutSafely();location.assign(destination);});
+  return <nav className="auth-bottom auth-navigation locked-account" aria-label="Account navigation">
+    <span>Signed in as <strong>@{member.handle}</strong> <button type="button" className="auth-footer-action" disabled={action.busy} onClick={()=>leave('/login')}>Use another account</button></span>
+    <div className="auth-secondary-links">
+      <button type="button" className="auth-footer-action" disabled={action.busy} onClick={()=>leave('/login')}>Sign out</button><span aria-hidden="true">·</span>
+      <button type="button" className="auth-footer-action" disabled={action.busy} onClick={()=>leave('/join')}>Join Porchday</button><span aria-hidden="true">·</span>
+      <a href="/account-help">Account help</a>
+    </div>
+    <Alert>{action.error}</Alert>
+  </nav>;
+}
+
+/** Account deletion remains available without possessing encryption keys. */
+export function LockedAccountDeletion({onAccountDeleted}:{onAccountDeleted:()=>Promise<void>}) {
   const action = useAction();
   const [deleting, setDeleting] = useState(false);
   const [confirmText, setConfirmText] = useState("");
   const [groups, setGroups] = useState<Json[]>([]);
   const [deletionUnconfirmed, setDeletionUnconfirmed] = useState(false);
   const deletionAttempt = useRef(false);
-  async function signOut() {
-    await signOutSafely();
-    location.assign("/login");
-  }
   return (
-    <section className="auth-bottom form-stack locked-account">
-      <p className="small-copy">Signed in as <strong>@{member.handle}</strong></p>
-        <Button
-          variant="outline"
-          busy={action.busy}
-          onClick={() => action.run(signOut)}
-        >
-          <Icon name="logout" size={16} />
-          Sign out
-        </Button>
-      <details>
-        <summary>Account help</summary>
-        <div className="form-stack">
-        <a href="/stolen-account" className="text-link">
-          My account was stolen
-        </a>
-        <a href="/appeals" className="text-link">
-          Appeals
-        </a>
+    <section className="form-stack">
       <details
         open={deleting}
         onToggle={(e) => setDeleting(e.currentTarget.open)}
@@ -113,8 +106,6 @@ export function LockedAccount({ member, onAccountDeleted }: { member: Member; on
             Requires a recent sign-in. A security hold can temporarily pause
             deletion while ownership is reviewed.
           </p>
-        </div>
-      </details>
         </div>
       </details>
       <Alert>{action.error}</Alert>

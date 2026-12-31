@@ -1,3 +1,4 @@
+import {AccountHelp} from './AccountHelp';
 import {RequiredMfaSetup} from './RequiredMfaSetup';
 import {navigateAfterSaves} from "./ui";
 import type {PublishedPost} from "./Social";
@@ -213,6 +214,7 @@ function App() {
     page = <OfflineScreen onRetry={retryConnection} />;
   else if (path === "/account-deletion") page = <AccountDeletionReceipt receipt={deletionReceipt} onClose={() => { setDeletionReceipt(null); navigate("/"); }} />;
 
+  else if (path === "/account-help") page = <AccountHelp member={member} onAccountDeleted={accountDeleted}/>;
   else if (path === "/stolen-account") page = <StolenAccount />;
   else if (path === "/recovery") page = <Recovery />;
   else if (path === "/appeals") page = <Appeals onLogout={signOut} />;
@@ -479,7 +481,7 @@ function AppShell({
         <div className="sidebar-footer">
           <a href="/privacy">Privacy</a>
           <a href="/community">Rules</a>
-          <a href="/help">Help</a>
+          <a href="/account-help">Account help</a>
           <a href="https://github.com/porchday/porchday">Source code</a>
           <span>Porchday · By invitation only</span>
         </div>
