@@ -6,7 +6,7 @@ import {join} from 'node:path';
 import {pathToFileURL} from 'node:url';
 import type {Observation} from './external-monitor-probe.ts';
 type Span={id:string;parent?:string;name:string;outcome:string;duration?:number};
-type Trace={traceId:string;rootId:string;parentId?:string;service:string;status?:number;revision?:number;droppedSpans?:number;spans:Span[]};
+type Trace={traceId:string;rootId:string;parentId?:string;service:string;status?:number;revision?:number;droppedSpans?:number;started?:number;responseDuration?:number;spans:Span[]};
 export function correlateFailure(traceId:string,spanId:string,status:number,records:Trace[]){
  const latest=new Map<string,Trace>();
  for(const r of records.filter(r=>r.traceId===traceId)){
@@ -38,10 +38,34 @@ export function correlateFailure(traceId:string,spanId:string,status:number,reco
  }
  return 'unclassified';
 }
+/** A client deadline has no HTTP status to join on. Match its exact edge
+ * parent, then that edge's backend span. A later server response does not turn
+ * the client timeout into success or authorize replay of a mutation. */
+export function correlateDeadline(traceId:string,spanId:string,records:Trace[]){
+ const latest=new Map<string,Trace>();
+ for(const r of records.filter(r=>r.traceId===traceId)){
+  const key=r.service+':'+r.rootId,old=latest.get(key);
+  if(!old||(r.revision??0)>(old.revision??0))latest.set(key,r);
+ }
+ const edges=[...latest.values()].filter(r=>r.service==='edge'&&r.parentId===spanId);
+ if(edges.length!==1)return {match:'missing_or_ambiguous_edge'} as const;
+ const edge=edges[0],backends=edge.spans.filter(s=>s.name==='http.backend');
+ const apis=backends.length===1?[...latest.values()].filter(r=>r.service==='api'&&r.parentId===backends[0].id&&r.status===edge.status):[];
+ const api=apis.length===1?apis[0]:undefined;
+ const numeric=(n:unknown)=>typeof n==='number'&&Number.isFinite(n)&&n>=0?n:null;
+ return {match:'matched_edge',serverStatus:numeric(edge.status),edgeStartedAt:numeric(edge.started),edgeResponseMs:numeric(edge.responseDuration),backendSpanMs:backends.length===1?numeric(backends[0].duration):null,
+  apiMatch:api?'matched':'missing_or_ambiguous',apiResponseMs:numeric(api?.responseDuration),truncated:!!edge.droppedSpans||!!api?.droppedSpans} as const;
+}
 if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
  const [observations,directory]=process.argv.slice(2);if(!observations||!directory)throw Error('USE_OBSERVATIONS_JSONL_TRACE_DIRECTORY');
  const rows:Observation[]=readFileSync(observations,'utf8').split('\n').filter(Boolean).map(s=>JSON.parse(s));
- const counts:Record<string,number>={};
+ const counts:Record<string,number>={},deadlines:unknown[]=[];
+ for(const row of rows)for(const c of row.checks.filter(c=>!c.ok&&c.failure==='deadline')){
+  const detail={at:row.at,check:c.name,clientDurationMs:c.durationMs};
+  if(!c.traceId||!/^[a-f0-9]{32}$/.test(c.traceId)||!c.spanId){deadlines.push({...detail,match:'missing_trace_context'});continue;}
+  let records:Trace[];try{const data=JSON.parse(readFileSync(join(directory,'trace-'+c.traceId+'.json'),'utf8')).data;if(!Array.isArray(data))throw Error('TRACE_FILE_INVALID');records=data;}catch{deadlines.push({...detail,match:'trace_unavailable'});continue;}
+  deadlines.push({...detail,...correlateDeadline(c.traceId,c.spanId,records)});
+ }
  for(const row of rows)for(const c of row.checks.filter(c=>!c.ok&&c.status!==undefined&&c.status>=500)){
   let classification='trace_unavailable';
   if(c.traceId&&/^[a-f0-9]{32}$/.test(c.traceId)&&c.spanId){
@@ -51,5 +75,5 @@ if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
   }
   counts[classification]=(counts[classification]??0)+1;
  }
- console.log(JSON.stringify({counts,limitations:['Offline observed stages only; pending writes may commit later.','No mutation replay or provider-root-cause inference.','Missing/truncated correlations remain explicit.']},null,2));
+ console.log(JSON.stringify({counts,deadlines,limitations:['Offline observed stages only; pending writes may commit later.','No mutation replay or provider-root-cause inference.','Server response timing/status does not establish client receipt; cross-host timestamps require clock-offset evidence.','Missing/truncated correlations remain explicit.']},null,2));
 }
